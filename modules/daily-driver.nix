@@ -78,6 +78,39 @@ in
       extensions = [ "firefox" "thunderbird" ];
     };
 
+    # Upstream's tether-btclass@ oneshot only runs when bluetooth.service
+    # starts. A controller reset without a bluetoothd restart (latitude's
+    # Intel adapter reloaded its firmware 2026-11-24) lets bluetoothd's
+    # hostname plugin put the chassis class back (0x7c010c, Computer/Laptop),
+    # and MAP/PBAP break until the next bluetoothd restart. A Class line in
+    # main.conf doesn't help, since that same plugin overrides it (Tether
+    # docs/BLUETOOTH.md, 2026-09-10). So recheck every 2 minutes and reapply
+    # A/V Hands-Free (major 4, minor 8) only when it has drifted.
+    systemd.services.tether-btclass-recheck = {
+      description = "Reapply Tether's Bluetooth Class of Device if it drifted";
+      after = [ "bluetooth.service" ];
+      serviceConfig.Type = "oneshot";
+      # btmgmt epolls stdin and rejects /dev/null, hence the `echo |`.
+      script = ''
+        for path in /sys/class/bluetooth/hci*; do
+          hci=''${path##*/}
+          case "$hci" in *:*) continue ;; esac  # hci0:256 etc. are links, not adapters
+          if ! echo | ${pkgs.bluez}/bin/btmgmt --index "$hci" info 2>/dev/null \
+              | ${pkgs.gnugrep}/bin/grep -q "class 0x..0408"; then
+            echo "$hci: class drifted, reapplying 4/8"
+            echo | ${pkgs.bluez}/bin/btmgmt --index "$hci" class 4 8 >/dev/null
+          fi
+        done
+      '';
+    };
+    systemd.timers.tether-btclass-recheck = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "2min";
+        OnUnitActiveSec = "2min";
+      };
+    };
+
     # Fonts: managed by modules/font.nix
     my.fonts = {
       enable = true;
