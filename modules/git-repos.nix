@@ -12,9 +12,10 @@
 #
 # Clones go over SSH with ~/.ssh/id_ed25519_github (installed from Bitwarden
 # by bitwarden-scott.nix; the github.com Host entry and known_hosts pin come
-# from user-scott.nix), so private repos work. Until that key exists (first
-# boot before sops/Bitwarden are set up) or while offline, clones fail and
-# the timer retries every hour. `systemctl start git-repos` runs it by hand.
+# from user-scott.nix), so private repos work. It runs at boot and when a
+# switch adds or changes the unit. If it fails (offline, or the key isn't
+# there yet) it retries at the next boot; `systemctl start git-repos` runs
+# it by hand.
 
 let
   cfg = config.services.gitRepos;
@@ -98,14 +99,6 @@ in
         User = cfg.user;
         Group = config.users.users.${cfg.user}.group;
         ExecStart = cloneScript;
-      };
-    };
-
-    systemd.timers.git-repos = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnBootSec = "5min";
-        OnUnitActiveSec = "1h";
       };
     };
   };

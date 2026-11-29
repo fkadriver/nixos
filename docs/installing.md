@@ -56,7 +56,7 @@ It:
 
 If the host sets `services.gitRepos` (latitude, airbook), the full config
 clones its `~/git` repos once Bitwarden has delivered `id_ed25519_github`.
-That happens on the switch, or at the latest within the hour (timer). Check it
+That happens on that switch; if it fails, it retries at the next boot. Check it
 with `journalctl -u git-repos`, or run `sudo systemctl start git-repos` to
 clone right away. The same run switches the installer's HTTPS clone of
 `~/git/nixos` to an SSH origin, so it can push. That waits for the key, since
