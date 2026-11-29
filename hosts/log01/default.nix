@@ -137,6 +137,7 @@ let
                 protocol="tcp"
                 queue.type="LinkedList"
                 queue.filename="relayfwd"
+                queue.diskQueueType="disk"  # classic engine; see modules/common.nix
                 queue.maxdiskspace="500m"
                 queue.saveonshutdown="on"
                 action.resumeRetryCount="-1"

@@ -377,6 +377,12 @@ in {
           protocol="tcp"
           queue.type="LinkedList"
           queue.filename="collectorfwd"
+          # Classic disk engine, pinned: rsyslog 8.2610 picks its experimental
+          # segmentedDisk engine for any queue without old classic state (a
+          # fresh install), and on pihole01 that engine couldn't read back its
+          # own first segment after a log01 blip on 2026-11-27, which wedged
+          # forwarding for 30h. ("disk" = classic; "classic" isn't a value.)
+          queue.diskQueueType="disk"
           queue.maxdiskspace="500m"
           queue.saveonshutdown="on"
           action.resumeRetryCount="-1"
