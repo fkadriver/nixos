@@ -11,11 +11,14 @@ with lib;
 let
   cfg = config.services.wazuh-agent;
 
-  wazuhVersion = "4.14.5";
+  # Bumping this upgrades existing hosts on the next switch: wazuh-agent
+  # restarts (its unit text changes) and upgradeScript runs in ExecStartPre.
+  # Keep it at or below the manager's version; agents can't be newer.
+  wazuhVersion = "4.14.11";
 
   wazuhDeb = pkgs.fetchurl {
     url = "https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/wazuh-agent_${wazuhVersion}-1_amd64.deb";
-    hash = "sha256-eNIpMtZVaXT2e9SIQ0FgloHcYy6nRNvXJV1wSl/V1w0=";
+    hash = "sha256-rx3W6DNQ7Ns+nCamRn48xwF2a/VRn2Oz8hMUjdXo6J0=";
   };
 
   # docker-listener wodle (wodles/docker/DockerListener) is a python3 script
@@ -142,6 +145,63 @@ let
       /var/ossec/var/run
 
     echo "Wazuh agent installed successfully."
+  '';
+
+  # In-place upgrade of an existing install. wazuh-agent-install only runs when
+  # ossec.conf is missing, so without this a version bump changed nothing.
+  # Runs as wazuh-agent's first ExecStartPre, so the daemons are already stopped.
+  #
+  # The .deb ships its own etc/ossec.conf, an EMPTY etc/client.keys, a default
+  # local_internal_options.conf and etc/shared/. Copying those over would
+  # un-enroll the agent, drop extraLocalFiles and the manager address, and turn
+  # off remote_commands. They're removed from the staging dir before the copy.
+  # dpkg keeps the same files on a normal Debian upgrade.
+  upgradeScript = pkgs.writeShellScript "wazuh-upgrade" ''
+    set -euo pipefail
+    export PATH="${pkgs.gzip}/bin:${pkgs.xz}/bin:${pkgs.zstd}/bin:${pkgs.coreutils}/bin:$PATH"
+
+    # Fresh install is wazuh-agent-install's job.
+    [ -f /var/ossec/etc/ossec.conf ] || exit 0
+
+    have=$(${pkgs.jq}/bin/jq -r '.version // "unknown"' /var/ossec/VERSION.json 2>/dev/null || echo unknown)
+    [ "$have" = "${wazuhVersion}" ] && exit 0
+    echo "Upgrading Wazuh agent $have -> ${wazuhVersion}"
+
+    WORK=$(mktemp -d)
+    STAGE=$(mktemp -d)
+    trap "rm -rf $WORK $STAGE" EXIT
+    ${pkgs.binutils}/bin/ar x --output="$WORK" ${wazuhDeb}
+    DATA=$(ls "$WORK"/data.tar.* 2>/dev/null | head -1)
+    [ -n "$DATA" ] || { echo "ERROR: no data.tar.* found in .deb" >&2; exit 1; }
+    ${pkgs.gnutar}/bin/tar -xf "$DATA" -C "$STAGE" \
+      --no-same-owner --no-overwrite-dir --wildcards './var/ossec'
+    [ -x "$STAGE/var/ossec/bin/wazuh-agentd" ] \
+      || { echo "ERROR: wazuh-agentd missing from .deb" >&2; exit 1; }
+
+    rm -rf \
+      "$STAGE/var/ossec/etc/ossec.conf" \
+      "$STAGE/var/ossec/etc/client.keys" \
+      "$STAGE/var/ossec/etc/local_internal_options.conf" \
+      "$STAGE/var/ossec/etc/shared"
+
+    # Keep the old etc/ in case something needs restoring by hand.
+    mkdir -p /var/ossec/backup
+    ${pkgs.gnutar}/bin/tar -czf "/var/ossec/backup/etc-$have-$(date +%Y%m%d%H%M%S).tar.gz" \
+      -C /var/ossec etc
+
+    # --remove-destination unlinks each target first, so a binary that's still
+    # mapped by a straggling process can't fail the copy with ETXTBSY.
+    cp -a --remove-destination "$STAGE/var/ossec/." /var/ossec/
+
+    if [ -f /var/ossec/packages_files/agent_installation_scripts/restore-permissions.sh ]; then
+      sh /var/ossec/packages_files/agent_installation_scripts/restore-permissions.sh || true
+    fi
+    chown wazuh:wazuh /var/ossec/etc /var/ossec/etc/shared /var/ossec/queue/rids \
+      /var/ossec/queue/sockets /var/ossec/logs /var/ossec/var/run
+    chmod 770 /var/ossec/etc /var/ossec/etc/shared /var/ossec/queue/rids \
+      /var/ossec/queue/sockets /var/ossec/logs /var/ossec/var/run
+
+    echo "Wazuh agent upgraded to $(${pkgs.jq}/bin/jq -r .version /var/ossec/VERSION.json)."
   '';
 
   enrollScript = pkgs.writeShellScript "wazuh-enroll" ''
@@ -363,7 +423,7 @@ in
     };
 
     systemd.services.wazuh-agent = {
-      description = "Wazuh security agent (4.14.5)";
+      description = "Wazuh security agent (${wazuhVersion})";
       wantedBy = [ "multi-user.target" ];
       after = [ "network-online.target" "wazuh-agent-install.service" ]
         ++ optional (cfg.enrollmentPasswordFile != null) "wazuh-agent-enroll.service";
@@ -371,7 +431,8 @@ in
 
       serviceConfig = {
         Type = "forking";
-        ExecStartPre = fixPermsScript;
+        # upgradeScript first: fixPermsScript then fixes up whatever it copied.
+        ExecStartPre = [ upgradeScript fixPermsScript ];
         ExecStart  = "${wazuhFHS}/bin/wazuh-fhs -- /var/ossec/bin/wazuh-control start";
         ExecStop   = "${wazuhFHS}/bin/wazuh-fhs -- /var/ossec/bin/wazuh-control stop";
         ExecReload = "${wazuhFHS}/bin/wazuh-fhs -- /var/ossec/bin/wazuh-control restart";
