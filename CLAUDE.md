@@ -116,6 +116,7 @@ modules `dnclient.nix`/`nebula.nix` are in `archive/modules/`; see
 **Utility Modules:**
 - `bitwarden.nix` - Secrets management via sops-nix
 - `borg-backup.nix` - Encrypted backups to remote servers
+- `git-repos.nix` - Clones each host's initial repos into `~/git` (`services.gitRepos.repos`; clone-only, git-sync keeps them current)
 - `disko-config.nix` - Automated disk partitioning (1GB boot + LVM)
 - `wireless.nix` - WiFi auto-connect for JEN_ACRES network
 - `3d-printing.nix` - OrcaSlicer, FreeCAD, OpenSCAD, Blender, MeshLab, SolveSpace, f3d

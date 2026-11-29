@@ -54,6 +54,12 @@ It:
    substitution), then rebuilds the full `<host>` config, which now fetches
    from the nas01 cache proxy and fleet peers
 
+If the host sets `services.gitRepos` (latitude, airbook), the full config
+clones its `~/git` repos once Bitwarden has delivered `id_ed25519_github`.
+That happens on the switch, or at the latest within the hour (timer). Check it
+with `journalctl -u git-repos`, or run `sudo systemctl start git-repos` to
+clone right away.
+
 Then reboot the host. Other hosts trust its new host key after their next
 rebuild (`nix-sync --apply`).
 

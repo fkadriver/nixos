@@ -20,6 +20,7 @@ let
       inputs.self.nixosModules.forscan
       inputs.self.nixosModules.esphome-flash
       inputs.self.nixosModules.fwupd
+      inputs.self.nixosModules.git-repos
     ];
     config = {
       networking = {
@@ -124,6 +125,22 @@ let
           # Key pinned via programs.ssh.knownHosts.localhost (distributed-builds.nix)
           StrictHostKeyChecking yes
       '';
+
+      # Initial ~/git checkouts (clone-only; git-sync keeps them current).
+      services.gitRepos = {
+        enable = true;
+        repos = [
+          "freecad-settings"
+          "homeassist"
+          "immich_machine_learning"
+          "jen_acres-network"   # docs/ (jen-acres-network-docs) is a submodule
+          "mtga-mcp"
+          "mtga-replay-coach"
+          "nixos"
+          "orca-settings"
+          "photoAlbumOrganizer"
+        ];
+      };
 
       environment.systemPackages = [
         pkgs.x2goclient  # remote X sessions to OTworkstation
