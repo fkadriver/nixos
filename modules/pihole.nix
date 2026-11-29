@@ -351,6 +351,7 @@
           protocol="tcp"
           queue.type="LinkedList"
           queue.filename="log01fwd"
+          queue.diskQueueType="disk"  # classic engine; see modules/common.nix
           queue.maxdiskspace="200m"
           queue.saveonshutdown="on"
           action.resumeRetryCount="-1"

@@ -17,9 +17,23 @@
     # Peer binary-cache substitution + build offload to latitude/vm01, so
     # fleet-built paths (e.g. orca-slicer) are fetched, not rebuilt here.
     inputs.self.nixosModules.distributed-builds
+    inputs.self.nixosModules.git-repos
   ];
   config = {
     networking.hostName = "airbook";
+
+    # Initial ~/git checkouts (clone-only; git-sync keeps them current).
+    services.gitRepos = {
+      enable = true;
+      repos = [
+        "homeassist"
+        "jen_acres-network"   # docs/ (jen-acres-network-docs) is a submodule
+        "mtga-mcp"
+        "mtga-replay-coach"
+        "nixos"
+        "orca-settings"
+      ];
+    };
 
     # Partitioned by diskoConfigurations.airbook (flake.nix); mounts are in
     # hardware.nix. The archived config hardcoded /dev/nvme0n1p* instead.

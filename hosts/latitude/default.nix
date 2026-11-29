@@ -20,6 +20,7 @@ let
       inputs.self.nixosModules.forscan
       inputs.self.nixosModules.esphome-flash
       inputs.self.nixosModules.fwupd
+      inputs.self.nixosModules.git-repos
     ];
     config = {
       networking = {
@@ -124,6 +125,31 @@ let
           # Key pinned via programs.ssh.knownHosts.localhost (distributed-builds.nix)
           StrictHostKeyChecking yes
       '';
+
+      # Initial ~/git checkouts (clone-only; git-sync keeps them current).
+      services.gitRepos = {
+        enable = true;
+        repos = [
+          "ender3-v3-ke-klipper-upgrade"
+          "freecad-settings"
+          "homeassist"
+          "idrive360"
+          "immich_machine_learning"
+          "jen_acres-network"   # docs/ (jen-acres-network-docs) is a submodule
+          "job-ops"
+          "loganalysis"         # sigwood is the vendor/sigwood submodule
+          "mtga-mcp"
+          "mtga-replay-coach"
+          "nixos"
+          "orca-settings"
+          "ot-lab"
+          "photoAlbumOrganizer"
+          "plateCovers"
+          "switchPlate"
+          "wazuh-tailscale"
+          "workspaces"
+        ];
+      };
 
       environment.systemPackages = [
         pkgs.x2goclient  # remote X sessions to OTworkstation

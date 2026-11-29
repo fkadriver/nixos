@@ -31,7 +31,7 @@
 
 set -euo pipefail
 
-SCRIPT_VERSION="1.6.0"
+SCRIPT_VERSION="1.7.0"
 SCRIPT_URL="https://raw.githubusercontent.com/fkadriver/nixos/main/scripts/deploy-piholes.sh"
 
 RED='\033[0;31m'
@@ -291,6 +291,54 @@ verify_pi() {
         warn "tailscale-serve-pihole not active yet (may still be starting)"
     fi
 
+    verify_syslog "$name"
+
+    return 0
+}
+
+# Non-fatal: syslog forwarding to log01. A wedged rsyslog disk queue doesn't
+# stop DNS, so the checks above passed on 2026-11-28 while pihole01 had been
+# forwarding nothing for ~30h (rsyslog 8.2610's segmentedDisk engine couldn't
+# read back its own segment, then refused to start next to the leftover
+# files). Checks the syslog unit, its journal (current run) for disk-queue
+# errors, and that a test line actually lands on log01. Recovery steps:
+# the queue.diskQueueType comment in modules/common.nix.
+verify_syslog() {
+    local name=$1
+    local ssh_target="scott@${name}"
+
+    if ! ssh "$ssh_target" "systemctl is-active --quiet syslog" 2>/dev/null; then
+        warn "syslog (rsyslog) is not active on ${name} - nothing is forwarded to log01"
+        return 0
+    fi
+
+    local qerr
+    # Only rsyslog's current run (its invocation ID), so errors from a run
+    # that was already fixed and restarted this boot don't count.
+    qerr=$(ssh "$ssh_target" "journalctl _SYSTEMD_INVOCATION_ID=\$(systemctl show -p InvocationID --value syslog) --no-pager -o cat 2>/dev/null \\
+        | grep -E 'segmentedDisk|disk-assisted queue engine|error creating disk queue|error starting up action queue|diskqueue' \
+        | grep -v 'automatically selected the classic disk engine' | tail -3" 2>/dev/null || true)
+    if [[ -n "$qerr" ]]; then
+        warn "rsyslog disk-queue errors on ${name} in its current run (forwarding likely wedged):"
+        $QUIET || printf '%s\n' "$qerr" | cut -c1-300 | sed 's/^/      /'
+    fi
+
+    # Test line → /var/log/remote/<host>/deploy-check.log on log01 (scott is
+    # in adm there, which can read it). Retry for up to 30s: the action queue
+    # may still be reconnecting right after boot.
+    local token="deploy-check $(date +%s)-$$"
+    if ! ssh "$ssh_target" "logger -t deploy-check '${token}'" 2>/dev/null; then
+        warn "could not send a test syslog line on ${name}"
+        return 0
+    fi
+    for i in $(seq 1 6); do
+        sleep 5
+        if tailscale ssh log01 "grep -qsF '${token}' /var/log/remote/${name}/deploy-check.log" 2>/dev/null; then
+            ok "Syslog forwarding to log01 works"
+            return 0
+        fi
+    done
+    warn "test syslog line from ${name} did not reach log01 within 30s - check forwarding"
     return 0
 }
 
