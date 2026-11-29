@@ -54,7 +54,7 @@ This document provides a high-level overview of all available modules in this re
 |--------|-------------|
 | `bootstrap.nix` | Stage-1 base system for staged installs (`<host>-bootstrap` in `flake.nix`): common, Tailscale, sops-nix + Bitwarden, distributed-builds, sshd on loopback, `bootstrap-join`. See `docs/installing.md` |
 | `borg-backup.nix` | Encrypted Borg backups to remote servers via SSH |
-| `git-repos.nix` | `services.gitRepos.repos`: clones a host's initial fkadriver repos (with submodules) into `~/git` over SSH. Clone-only, so it never touches an existing checkout; an hourly timer retries until the GitHub key exists. `git-sync` keeps the clones current. Used by latitude and airbook |
+| `git-repos.nix` | `services.gitRepos.repos`: clones a host's initial fkadriver repos (with submodules) into `~/git` over SSH. Clone-only: it never pulls or resets an existing checkout, but it switches an HTTPS github.com origin (the installer's `~/git/nixos`) to SSH once the key is present; an hourly timer retries until the GitHub key exists. `git-sync` keeps the clones current. Used by latitude and airbook |
 | `syncthing.nix` | Basic Syncthing file sync service |
 | `syncthing-declarative.nix` | Declarative Syncthing with predefined folders/devices |
 
