@@ -253,6 +253,13 @@ echo "=== [10/18] NFS mounts to nas01 ==="
 # mount attempt never blocks boot waiting on Tailscale at all, whatever
 # the reason.
 #
+# /pool and /mnt are `soft` (2026-11-30): when nas01 is down a read fails
+# after timeo*retrans instead of hanging forever. Hard mounts wedged here on
+# 2026-11-29 while nas01 was off for the UPS install and likely kept the
+# restarted tailscaled from coming up (see step 15). Both are read-only, so
+# soft can't lose writes; IDrive360 just sees read errors for that run.
+# ~/git/idrive360 stays hard.
+#
 # /pool and /mnt additionally get timeo=30,retrans=1 (NFS-level, ~3-6s
 # worst case per RPC instead of the 60s/2-retry default) and a shorter
 # x-systemd.mount-timeout=10s - confirmed live (2026-09-25) that shutdown
@@ -264,11 +271,18 @@ echo "=== [10/18] NFS mounts to nas01 ==="
 mkdir -p /pool /mnt "$SCOTT_HOME/git/idrive360"
 chown scott:scott "$SCOTT_HOME/git/idrive360"
 for line in \
-  "$NAS01_TS_IP:/pool    /pool    nfs    ro,_netdev,nofail,noatime,nconnect=8,timeo=30,retrans=1,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=10s    0  0" \
-  "$NAS01_TS_IP:/mnt     /mnt     nfs    ro,_netdev,nofail,noatime,nconnect=8,timeo=30,retrans=1,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=10s    0  0" \
+  "$NAS01_TS_IP:/pool    /pool    nfs    ro,soft,_netdev,nofail,noatime,nconnect=8,timeo=30,retrans=1,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=10s    0  0" \
+  "$NAS01_TS_IP:/mnt     /mnt     nfs    ro,soft,_netdev,nofail,noatime,nconnect=8,timeo=30,retrans=1,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=10s    0  0" \
   "$NAS01_TS_IP:$SCOTT_HOME/git/idrive360    $SCOTT_HOME/git/idrive360    nfs    ro,_netdev,nofail,noatime,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=30s    0  0"
 do
-  grep -qF "$line" /etc/fstab || echo "$line" >> /etc/fstab
+  # Replace any existing line for this mountpoint (options change over time;
+  # appending would leave the old line in place too).
+  mp=$(echo "$line" | awk '{print $2}')
+  if ! grep -qF "$line" /etc/fstab; then
+    awk -v mp="$mp" '!($1 ~ /^[^#]/ && $2 == mp)' /etc/fstab > /etc/fstab.new
+    echo "$line" >> /etc/fstab.new
+    mv /etc/fstab.new /etc/fstab
+  fi
 done
 systemctl daemon-reload
 mount -a || echo "  (some mounts may need tailscale/nas01 reachable first - rerun 'mount -a' later)"
@@ -948,6 +962,16 @@ fi
 DISKUSAGEEOF
 
 echo "=== [15/18] Tailscale self-heal timer ==="
+# 2026-11-30 rework, after a 23h outage: the old check only tried nas01, so
+# nas01 shutting down (UPS install, 2026-11-29 16:23) looked like a Tailscale
+# failure; the restarted tailscaled hung creating tailscale0 while the hard
+# NFS mounts were wedged, and the 5-min restart killed every new instance
+# before it connected (266 starts) until a manual reboot. Now: broken only if
+# no peer (nas01, log01, vm01) answers; a tailscaled younger than 15 min is
+# left alone; 30 min with no peer reboots the box (at most every 6 h), since
+# it has no console and no LAN SSH. /pool and /mnt are also soft mounts now
+# (step 10).
+#
 # This host is headless/unattended by design (set-it-and-forget-it) - the
 # tailscaled boot-ordering fix (step 4) addresses the one root cause found
 # so far, but this catches any *other* reason tailscale ever goes stale,
@@ -966,18 +990,58 @@ install -m 0755 /dev/stdin /usr/local/bin/tailscale-selfheal.sh <<'SELFHEALEOF'
 #!/usr/bin/env bash
 set -u
 
+# Tailscale peers whose tailscaled answers TCP/22 (Tailscale SSH): nas01,
+# log01, vm01. Tailscale counts as broken only when NONE answer: nas01 alone
+# being down (2026-11-29: shut down for the UPS install) is not a Tailscale
+# problem, and restarting tailscaled for it is what started the 23h outage.
 NAS01_TS_IP=100.73.114.76
+PEERS=("$NAS01_TS_IP" 100.79.207.54 100.84.68.105)
+STATE=/var/lib/tailscale-selfheal
+STARTUP_GRACE=900          # never kill a tailscaled started <15 min ago
+REBOOT_AFTER=1800          # no peer for 30 min despite restarts -> reboot
+REBOOT_MIN_INTERVAL=21600  # at most one self-heal reboot per 6 h
 
-if timeout 5 bash -c "echo > /dev/tcp/${NAS01_TS_IP}/22" 2>/dev/null; then
-  :
+mkdir -p "$STATE"
+now=$(date +%s)
+reach() { timeout 5 bash -c "echo > /dev/tcp/$1/22" 2>/dev/null; }
+any_peer() { local p; for p in "${PEERS[@]}"; do reach "$p" && return 0; done; return 1; }
+
+if any_peer; then
+  if [ -f "$STATE/down-since" ]; then
+    logger -t tailscale-selfheal "tailscale recovered (a peer answers again)"
+    rm -f "$STATE/down-since"
+  fi
+  reach "$NAS01_TS_IP" || logger -t tailscale-selfheal \
+    "nas01 unreachable but other peers answer - nas01 is down, not tailscale; not restarting"
 else
-  logger -t tailscale-selfheal "nas01 unreachable over tailscale (TCP/22) - restarting tailscaled"
-  systemctl restart tailscaled
-  sleep 10
-  if timeout 5 bash -c "echo > /dev/tcp/${NAS01_TS_IP}/22" 2>/dev/null; then
-    logger -t tailscale-selfheal "recovered after tailscaled restart"
+  [ -f "$STATE/down-since" ] || echo "$now" > "$STATE/down-since"
+  down_for=$(( now - $(cat "$STATE/down-since") ))
+  started=$(date -d "$(systemctl show -p ActiveEnterTimestamp --value tailscaled)" +%s 2>/dev/null || echo 0)
+  since_start=$(( now - started ))
+
+  if [ "$down_for" -ge "$REBOOT_AFTER" ]; then
+    last_reboot=$(cat "$STATE/last-reboot" 2>/dev/null || echo 0)
+    if [ $(( now - last_reboot )) -ge "$REBOOT_MIN_INTERVAL" ]; then
+      logger -t tailscale-selfheal -p daemon.crit \
+        "no tailscale peer reachable for ${down_for}s despite restarts - rebooting"
+      echo "$now" > "$STATE/last-reboot"
+      rm -f "$STATE/down-since"
+      systemctl reboot
+      exit 0
+    fi
+    logger -t tailscale-selfheal \
+      "no tailscale peer reachable for ${down_for}s; reboot suppressed (last self-heal reboot $(( now - last_reboot ))s ago)"
+  fi
+
+  if [ "$since_start" -lt "$STARTUP_GRACE" ]; then
+    # 2026-11-29: each restarted tailscaled hung creating tailscale0 while the
+    # hard NFS mounts to nas01 were wedged, and the old 5-min restart killed
+    # every one before it finished (266 starts, none connected).
+    logger -t tailscale-selfheal \
+      "no tailscale peer reachable, but tailscaled started ${since_start}s ago - waiting"
   else
-    logger -t tailscale-selfheal "still unreachable after tailscaled restart - needs attention"
+    logger -t tailscale-selfheal "no tailscale peer reachable (${down_for}s) - restarting tailscaled"
+    systemctl restart tailscaled
   fi
 fi
 
