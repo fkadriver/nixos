@@ -430,6 +430,31 @@ in
       };
     };
 
+    # fixPermsScript (above) refreshes the /var/ossec/scripts links, but only on
+    # an agent start, and a rebuild that only changes a script doesn't restart the
+    # agent. So the old script kept running: found 2026-11-30 when log01's
+    # updated wazuh-tailscale-health stayed on the previous store path after
+    # `nixos-rebuild switch`. This reruns the refresh whenever the tmpfiles rules
+    # (which hold the /usr/local/bin/wazuh-* store paths) change. logcollector
+    # runs the link each time, so no agent restart is needed.
+    systemd.services.wazuh-script-links = {
+      description = "Refresh Wazuh command-script links after a rebuild";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "systemd-tmpfiles-resetup.service" "systemd-tmpfiles-setup.service" ];
+      restartTriggers = [ (builtins.toJSON config.systemd.tmpfiles.rules) ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      script = ''
+        mkdir -p /var/ossec/scripts
+        for src in /usr/local/bin/wazuh-*; do
+          [ -e "$src" ] || continue
+          ln -sf "$(readlink -f "$src")" "/var/ossec/scripts/$(basename "$src")"
+        done
+      '';
+    };
+
     systemd.services.wazuh-agent = {
       description = "Wazuh security agent (${wazuhVersion})";
       wantedBy = [ "multi-user.target" ];
