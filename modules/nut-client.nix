@@ -13,7 +13,8 @@
 #
 # The shared secondary password is in sops (`nut/secondary_password`); the
 # server's `secondary` user reads the same secret. sands-bak01 (Ubuntu) gets it
-# from hosts/sands-bak01/setup.sh instead.
+# from hosts/sands-bak01/setup.sh instead, and OPNsense from its os-nut plugin
+# (netclient mode, set 2026-11-30).
 { inputs, ... }@flakeContext:
 { config, lib, ... }:
 
