@@ -120,6 +120,37 @@ in
       '';
     };
 
+    # The CyberPower driver doesn't recover from a USB I/O error on its own:
+    # twice on 2026-11-30 (14:55 during a rebuild, 15:19 around a closet power
+    # event) it logged nut_libusb_get_report: Input/Output Error and stayed
+    # stale until upsdrv was restarted by hand, pollonly or not. While stale,
+    # nothing gets a low-battery shutdown. Check every minute; if the data is
+    # still stale 30 s later (so a normal driver start isn't caught), restart
+    # the driver. The log line goes to syslog (log01/Wazuh) as nut-watchdog.
+    systemd.services.nut-driver-watchdog = {
+      description = "Restart the UPS driver when its data goes stale";
+      after = [ "upsd.service" "upsdrv.service" ];
+      path = [ config.power.ups.package pkgs.util-linux pkgs.coreutils pkgs.systemd ];
+      serviceConfig.Type = "oneshot";
+      script = ''
+        stale() { upsc ${cfg.upsName}@localhost ups.status 2>&1 | grep -qE "Data stale|Driver not connected"; }
+        stale || exit 0
+        sleep 30
+        stale || exit 0
+        logger -t nut-watchdog -p daemon.warning "UPS ${cfg.upsName} data stale for 30s+, restarting upsdrv"
+        systemctl restart upsdrv.service
+        sleep 10
+        logger -t nut-watchdog "after restart: $(upsc ${cfg.upsName}@localhost ups.status 2>&1)"
+      '';
+    };
+    systemd.timers.nut-driver-watchdog = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "3min";
+        OnUnitActiveSec = "1min";
+      };
+    };
+
     networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 3493 ];
   };
 }
