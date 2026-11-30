@@ -67,6 +67,7 @@ This document provides a high-level overview of all available modules in this re
 | `autorandr-profiles.nix` | Predefined autorandr display profiles |
 | `iphone.nix` | iPhone integration (photo sync, file transfer, device management) |
 | `printing.nix` | CUPS printing with Canon LBP162 and Avahi autodiscovery |
+| `nut-server.nix` | NUT server for the closet UPS (CyberPower, USB) — upsd on Tailscale port 3493, upsmon primary; enabled on nas01 |
 
 ## 3D Printing & Design
 

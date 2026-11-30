@@ -57,12 +57,17 @@ let
       inputs.self.nixosModules.nix-cache-proxy
       inputs.self.nixosModules.distributed-builds
       inputs.self.nixosModules.shutdown-listener
+      inputs.self.nixosModules.nut-server
       inputs.home-manager.nixosModules.home-manager
       (inputs.self.homeConfigurations.scott).nixosModule
     ];
 
     config = {
       services.shutdownListener.enable = true;
+
+      # Closet UPS USB cable moved here from vm01 on 2026-11-30. killPower
+      # stays off until the other hosts are NUT clients (see module).
+      services.nutServer.enable = true;
 
       # nas01 is headless (SSH/VNC-only, no console login or SDDM session), so
       # vscode-server.nix's PAM auto-unlock (wired to "login"/"sddm") never

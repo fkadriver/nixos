@@ -3,9 +3,9 @@
 # the driver + upsd and is the upsmon primary. Other hosts and Home Assistant
 # read it over Tailscale on port 3493.
 #
-# Lives on vm01 for now (that's where the cable is, 2026-11-27); the plan
-# (jen-acres-network-docs 12_UPS_POWER.md) is to move the cable and this
-# module to nas01, so nas01's own shutdown never depends on the network.
+# Lives on nas01 (cable moved from vm01 on 2026-11-30, per
+# jen-acres-network-docs 12_UPS_POWER.md), so nas01's own shutdown never
+# depends on the network.
 #
 # Same access pattern as shutdown-listener.nix: upsd binds all addresses but
 # the firewall only opens 3493 on tailscale0, so HA (IoT VLAN) reaches it
