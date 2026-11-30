@@ -1050,17 +1050,52 @@ declare -A MOUNT_PATHS=(
   [mnt.mount]=/mnt
   ["home-scott-git-idrive360.mount"]=/home/scott/git/idrive360
 )
-for unit in "${!MOUNT_PATHS[@]}"; do
-  path="${MOUNT_PATHS[$unit]}"
-  if systemctl is-failed --quiet "$unit"; then
-    if timeout 5 stat "$path" >/dev/null 2>&1; then
-      systemctl reset-failed "$unit"
-      logger -t tailscale-selfheal "cleared stale failed state on $unit ($path is responsive)"
-    else
-      logger -t tailscale-selfheal "$unit is failed AND $path is unresponsive - needs attention"
+# nas01 answers but a mount doesn't (e.g. a mount left stale across a nas01
+# reboot): lazily unmount just the NFS layer and let the automount remount it
+# on the next access. Only when findmnt shows an nfs mount there, never the
+# autofs point under it (unmounting that disables the automount). Still bad
+# 30 min later -> same reboot path as tailscale. Added 2026-11-30 instead of
+# a check run from nas01, which can't reach this box when its tailscale is
+# down (no LAN SSH).
+mounts_ok=1
+if reach "$NAS01_TS_IP"; then
+  for unit in "${!MOUNT_PATHS[@]}"; do
+    path="${MOUNT_PATHS[$unit]}"
+    timeout -s KILL 5 stat "$path/." >/dev/null 2>&1 && continue
+    if findmnt -n -t nfs,nfs4 --mountpoint "$path" >/dev/null; then
+      logger -t tailscale-selfheal "$path unresponsive while nas01 answers - lazy-unmounting the stale NFS mount"
+      umount -l "$path"
     fi
+    systemctl reset-failed "$unit" 2>/dev/null
+    if timeout -s KILL 15 stat "$path/." >/dev/null 2>&1; then
+      logger -t tailscale-selfheal "$path remounted and responsive"
+    else
+      logger -t tailscale-selfheal "$path still unresponsive after remount - needs attention"
+      mounts_ok=0
+    fi
+  done
+else
+  # nas01 down: nothing to fix here; soft mounts fail fast until it's back.
+  for unit in "${!MOUNT_PATHS[@]}"; do
+    systemctl is-failed --quiet "$unit" && \
+      logger -t tailscale-selfheal "$unit failed while nas01 is unreachable - will retry when it's back"
+  done
+fi
+
+if [ "$mounts_ok" = 1 ]; then
+  rm -f "$STATE/mounts-bad-since"
+else
+  [ -f "$STATE/mounts-bad-since" ] || echo "$now" > "$STATE/mounts-bad-since"
+  bad_for=$(( now - $(cat "$STATE/mounts-bad-since") ))
+  last_reboot=$(cat "$STATE/last-reboot" 2>/dev/null || echo 0)
+  if [ "$bad_for" -ge "$REBOOT_AFTER" ] && [ $(( now - last_reboot )) -ge "$REBOOT_MIN_INTERVAL" ]; then
+    logger -t tailscale-selfheal -p daemon.crit \
+      "NFS mounts from nas01 unusable for ${bad_for}s while nas01 answers - rebooting"
+    echo "$now" > "$STATE/last-reboot"
+    rm -f "$STATE/mounts-bad-since"
+    systemctl reboot
   fi
-done
+fi
 SELFHEALEOF
 cat > /etc/systemd/system/tailscale-selfheal.service <<'EOF'
 [Unit]
