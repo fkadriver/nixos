@@ -326,6 +326,14 @@ in {
 
     # Docker virtualization
     virtualisation.docker.enable = true;
+    # Tag journald lines with the container NAME, not Docker's default 12-hex ID.
+    # Every host forwards its journal to the fleet collector, which files by
+    # program name, so the ID default made a new file per recreated container
+    # (212 of 938 files under nas01's /var/log/remote on 2026-11-30), pushing
+    # nas01's Wazuh agent past its file cap. Docker doesn't restart on rebuild
+    # (restartIfChanged = false, live-restore), so this applies after the next
+    # Docker restart/reboot, to containers created from then on.
+    virtualisation.docker.daemon.settings.log-opts.tag = "{{.Name}}";
 
     # Tailscale accepts OPNsense's subnet routes, which override direct VLAN
     # routing and break local LAN connectivity. These rules ensure local VLAN

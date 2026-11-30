@@ -244,6 +244,41 @@ let
         };
       };
 
+      # Move collector files idle for 14+ days out of the Wazuh-watched tree.
+      # nas01's agent watches /var/log/remote/*/*.log and stops adding files at
+      # its max_files cap; idle files (old container IDs, retired hosts) still
+      # counted against it (301 of 938 untouched for 7 days on 2026-11-30). Wazuh
+      # has already indexed them. _archive/<host>/<file> is one level deeper than
+      # the wildcard, so it isn't watched; same dataset, so nothing is lost.
+      # Appends rather than overwrites in case a file is archived more than once.
+      systemd.services.rsyslog-archive-idle = {
+        description = "Archive idle syslog collector files out of Wazuh's watch";
+        unitConfig.RequiresMountsFor = "/var/log/remote";
+        serviceConfig = {
+          Type = "oneshot";
+          UMask = "0027";
+        };
+        path = [ pkgs.findutils pkgs.coreutils ];
+        script = ''
+          cd /var/log/remote
+          find . -mindepth 2 -maxdepth 2 -type f -name '*.log' -mtime +14 \
+            -not -path './_archive/*' -print0 |
+          while IFS= read -r -d "" f; do
+            dest="_archive/''${f#./}"
+            mkdir -p "$(dirname "$dest")"
+            cat -- "$f" >> "$dest" && rm -- "$f"
+          done
+        '';
+      };
+      systemd.timers.rsyslog-archive-idle = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "daily";
+          Persistent = true;
+          RandomizedDelaySec = "1h";
+        };
+      };
+
       services.zfs.autoScrub.enable = true;
       services.zfs.trim.enable = true;
       services.zfs.zed = {

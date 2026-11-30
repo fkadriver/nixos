@@ -251,6 +251,8 @@ let
     cat > /var/ossec/etc/local_internal_options.conf << 'EOF'
 logcollector.remote_commands=1
 wazuh_command.remote_commands=1
+logcollector.max_files=4000
+logcollector.rlimit_nofile=8192
 EOF
     chmod 640 /var/ossec/etc/local_internal_options.conf 2>/dev/null || true
     chown root:wazuh /var/ossec/etc/local_internal_options.conf 2>/dev/null || true
@@ -304,9 +306,15 @@ EOF
     ''}
     # Allow command/full_command entries pushed from the manager's shared agent.conf.
     # Default is 0 (disabled for security); must be set per-agent in local_internal_options.
+    # max_files: the /var/log/remote/*/*.log wildcard on nas01 passed Wazuh's default
+    # cap of 1000 files on 2026-11-30, and logcollector silently skipped every newer
+    # file (all of Home Assistant's, ~30% of each host's) with only a WARNING (1960)
+    # in ossec.log. rlimit_nofile must stay above max_files (default 1100).
     cat > /var/ossec/etc/local_internal_options.conf << 'EOF'
 logcollector.remote_commands=1
 wazuh_command.remote_commands=1
+logcollector.max_files=4000
+logcollector.rlimit_nofile=8192
 EOF
     chmod 640 /var/ossec/etc/local_internal_options.conf
     chown root:wazuh /var/ossec/etc/local_internal_options.conf 2>/dev/null || true
@@ -425,6 +433,10 @@ in
     systemd.services.wazuh-agent = {
       description = "Wazuh security agent (${wazuhVersion})";
       wantedBy = [ "multi-user.target" ];
+      # Restart when configureScript changes (it rewrites ossec.conf localfiles and
+      # local_internal_options.conf), so those changes reach the running agent on
+      # rebuild instead of waiting for a reboot.
+      restartTriggers = [ configureScript ];
       after = [ "network-online.target" "wazuh-agent-install.service" ]
         ++ optional (cfg.enrollmentPasswordFile != null) "wazuh-agent-enroll.service";
       wants = [ "network-online.target" ];
