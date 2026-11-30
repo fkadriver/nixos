@@ -26,6 +26,7 @@ let
       (inputs.self.homeConfigurations.scott).nixosModule
       inputs.self.nixosModules.common
       inputs.self.nixosModules.bitwarden
+      inputs.self.nixosModules.nut-client
       inputs.self.nixosModules.bitwarden-scott
       inputs.self.nixosModules.tsauth
       inputs.self.nixosModules.borg-backup
@@ -42,6 +43,9 @@ let
     ];
 
     config = {
+      # On the closet UPS; nas01 is the NUT server (shuts down last).
+      services.nutClient.enable = true;
+
       services.shutdownListener.enable = true;
 
       # Home-manager configuration

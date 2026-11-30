@@ -5,6 +5,7 @@ let
       ./hardware.nix
       inputs.self.nixosModules.common
       inputs.self.nixosModules.bitwarden
+      inputs.self.nixosModules.nut-client
       inputs.self.nixosModules.bitwarden-scott
       inputs.self.nixosModules.tsauth
       inputs.self.nixosModules.borg-backup
@@ -21,6 +22,9 @@ let
     ];
 
     config = {
+      # On the closet UPS; nas01 is the NUT server (shuts down last).
+      services.nutClient.enable = true;
+
       services.shutdownListener.enable = true;
 
       # No override needed anymore — the fleet-wide target is the

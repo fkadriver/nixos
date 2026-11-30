@@ -44,7 +44,7 @@ NAS01_LAN_IP=192.168.10.20
 WAZUH_MANAGER_HOST=wazuh.warthog-royal.ts.net
 WAZUH_AGENT_VERSION=4.14.5-1
 
-echo "=== [1/17] Base packages ==="
+echo "=== [1/18] Base packages ==="
 apt-get update
 apt-get install -y \
   software-properties-common apt-transport-https ca-certificates \
@@ -57,7 +57,7 @@ apt-get install -y \
   tmux wget less vim \
   btop strace iperf3
 
-echo "=== [2/17] Passwordless sudo for scott ==="
+echo "=== [2/18] Passwordless sudo for scott ==="
 # This host isn't behind the nixos repo's narrowly-scoped
 # security.sudo.extraRules (nixos-rebuild/nix/tailscale/borg only) - it gets
 # full passwordless sudo instead, since it's single-user hardware with no
@@ -67,7 +67,7 @@ scott ALL=(ALL) NOPASSWD: ALL
 EOF
 visudo -c -f /etc/sudoers.d/scott-nopasswd
 
-echo "=== [3/17] Tailscale ==="
+echo "=== [3/18] Tailscale ==="
 if ! command -v tailscale >/dev/null 2>&1; then
   curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg \
     -o /usr/share/keyrings/tailscale-archive-keyring.gpg
@@ -78,7 +78,7 @@ if ! command -v tailscale >/dev/null 2>&1; then
 fi
 systemctl enable --now tailscaled
 
-echo "=== [4/17] Fix tailscaled boot ordering ==="
+echo "=== [4/18] Fix tailscaled boot ordering ==="
 # The stock unit only orders After=network-pre.target (fires very early,
 # before eno1 has DHCP/a default route). Confirmed live (2026-09-25):
 # tailscaled starting on a still-dead network hits "network is unreachable"
@@ -112,7 +112,7 @@ else
   echo "  'sudo tailscale up --ssh' by hand if this host predates it.)"
 fi
 
-echo "=== [5/17] xpra (remote GUI view, no VNC) ==="
+echo "=== [5/18] xpra (remote GUI view, no VNC) ==="
 if ! command -v xpra >/dev/null 2>&1; then
   curl -fsSL https://xpra.org/xpra.asc -o /usr/share/keyrings/xpra.asc
   cat > /etc/apt/sources.list.d/xpra.sources <<'EOF'
@@ -190,7 +190,7 @@ WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
 
-echo "=== [6/17] LightDM autologin (scott -> LXDE) ==="
+echo "=== [6/18] LightDM autologin (scott -> LXDE) ==="
 install -d /etc/lightdm/lightdm.conf.d
 cat > /etc/lightdm/lightdm.conf.d/50-autologin.conf <<'EOF'
 [Seat:*]
@@ -199,7 +199,7 @@ autologin-user-timeout=0
 autologin-session=LXDE
 EOF
 
-echo "=== [7/17] Chromium sandbox fix (AppArmor unprivileged userns) ==="
+echo "=== [7/18] Chromium sandbox fix (AppArmor unprivileged userns) ==="
 # Ubuntu 24.04 hardening (kernel.apparmor_restrict_unprivileged_userns=1)
 # blocks Electron/Chromium's sandbox from acquiring CAP_SYS_ADMIN, which
 # breaks the IDrive360 client GUI. Confirmed this session.
@@ -208,7 +208,7 @@ kernel.apparmor_restrict_unprivileged_userns=0
 EOF
 sysctl --system >/dev/null
 
-echo "=== [8/17] Disable all automatic updates ==="
+echo "=== [8/18] Disable all automatic updates ==="
 # Deliberate: an automatic update broke the nas01-backup VM in the past
 # (see MIGRATION.md in the idrive360 repo). This host is administered by
 # hand (apt run manually) instead - masked, not just disabled, so nothing
@@ -236,10 +236,10 @@ fi
 pro disable livepatch 2>/dev/null || true
 snap remove canonical-livepatch 2>/dev/null || true
 
-echo "=== [9/17] Timezone ==="
+echo "=== [9/18] Timezone ==="
 timedatectl set-timezone America/Chicago
 
-echo "=== [10/17] NFS mounts to nas01 ==="
+echo "=== [10/18] NFS mounts to nas01 ==="
 # /pool and /mnt: read-only, this host only ever reads source data for
 # backup. ~/git/idrive360: also read-only (nas01 exports it ro,root_squash
 # since 2026-11-17) - a live checkout edited on nas01, only read here (see
@@ -273,14 +273,14 @@ done
 systemctl daemon-reload
 mount -a || echo "  (some mounts may need tailscale/nas01 reachable first - rerun 'mount -a' later)"
 
-echo "=== [11/17] Starship prompt ==="
+echo "=== [11/18] Starship prompt ==="
 if ! command -v starship >/dev/null 2>&1; then
   curl -sS https://starship.rs/install.sh | sh -s -- -y
 fi
 su - scott -c 'grep -q "starship init bash" ~/.bashrc' || \
   su - scott -c 'printf "\n# Starship prompt\neval \"\$(starship init bash)\"\n" >> ~/.bashrc'
 
-echo "=== [12/17] Fleet SSH aliases + idrive-status ==="
+echo "=== [12/18] Fleet SSH aliases + idrive-status ==="
 # Matches modules/shell-aliases.nix in this repo (kept in sync by hand,
 # since this host can't import it directly).
 su - scott -c 'grep -q "Fleet SSH shortcuts" ~/.bashrc' || su - scott -c "cat >> ~/.bashrc" <<'EOF'
@@ -322,7 +322,7 @@ else
   echo "    sudo install -m 0755 ~/git/idrive360/idrive360-agent-status.sh /usr/local/bin/"
 fi
 
-echo "=== [13/17] Borg backup of /opt/IDrive360 ==="
+echo "=== [13/18] Borg backup of /opt/IDrive360 ==="
 # IDrive360 doesn't back up its own install/identity directory - despite
 # /opt/ being in its backup set, no backup log ever showed a [SUCCESS]
 # entry under /opt/IDrive360/ itself. That directory holds the exact
@@ -399,7 +399,7 @@ systemctl daemon-reload
 su - scott -c "BORG_RELOCATED_REPO_ACCESS_IS_OK=yes BORG_RSH='ssh -i $SCOTT_HOME/.ssh/id_ed25519_borg_lan -o StrictHostKeyChecking=accept-new' borg init --encryption none ssh://scott@${NAS01_LAN_IP}/pool/borg/sands-bak01" 2>/dev/null || true
 systemctl enable --now borg-backup-idrive360.timer
 
-echo "=== [14/17] Wazuh agent ==="
+echo "=== [14/18] Wazuh agent ==="
 if ! dpkg -l wazuh-agent >/dev/null 2>&1; then
   curl -sS -o /tmp/wazuh-agent.deb \
     "https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/wazuh-agent_${WAZUH_AGENT_VERSION}_amd64.deb"
@@ -947,7 +947,7 @@ if [ "$total_size_kb" -gt 0 ]; then
 fi
 DISKUSAGEEOF
 
-echo "=== [15/17] Tailscale self-heal timer ==="
+echo "=== [15/18] Tailscale self-heal timer ==="
 # This host is headless/unattended by design (set-it-and-forget-it) - the
 # tailscaled boot-ordering fix (step 4) addresses the one root cause found
 # so far, but this catches any *other* reason tailscale ever goes stale,
@@ -1021,7 +1021,7 @@ EOF
 systemctl daemon-reload
 systemctl enable --now tailscale-selfheal.timer
 
-echo "=== [16/17] tmux + ghostty terminfo ==="
+echo "=== [16/18] tmux + ghostty terminfo ==="
 # Ghostty was added fleet-wide as the daily-driver terminal (see
 # modules/daily-driver.nix in this repo) - NixOS hosts get its terminfo
 # entry for free via environment.enableAllTerminfo (modules/common.nix),
@@ -1158,7 +1158,7 @@ bind k select-pane -U
 bind l select-pane -R
 TMUXCONFEOF
 
-echo "=== [17/17] Shutdown listener (HA closet high-temp automation) ==="
+echo "=== [17/18] Shutdown listener (HA closet high-temp automation) ==="
 # Hand-reimplemented equivalent of modules/shutdown-listener.nix (nas01/vm01/
 # log01) since this host has no flake target. HA Green's Core container has
 # no SSH client and sits on a different VLAN, so HA reaches this listener
@@ -1283,6 +1283,36 @@ systemctl enable shutdown-listener.service
 # starting it now would just mean every request fails to authenticate until
 # the real token is written anyway. Enabled so it comes up on next reboot
 # once the token's in place.
+
+echo "=== [18/18] NUT client (closet UPS, nas01 is the server) ==="
+# upsmon secondary, same as modules/nut-client.nix on the NixOS hosts: on low
+# battery nas01 raises FSD, this box shuts down and logs out, nas01 goes down
+# last and has the UPS cut its outlets. Tailscale IP for the same
+# DNS-at-a-bad-moment reason as the NFS mounts. The password is the sops
+# secret nut/secondary_password in the nixos repo; pass it in as
+#   sudo NUT_SECONDARY_PASSWORD=... bash setup.sh
+# (on latitude: sops -d --extract '["nut"]["secondary_password"]' secrets/secrets.yaml).
+# A re-run without it keeps the password already in upsmon.conf.
+apt-get install -y nut-client
+NUT_PW="${NUT_SECONDARY_PASSWORD:-}"
+if [ -z "$NUT_PW" ] && [ -f /etc/nut/upsmon.conf ]; then
+  NUT_PW=$(awk '/^MONITOR closet@/ {print $5}' /etc/nut/upsmon.conf)
+fi
+if [ -z "$NUT_PW" ]; then
+  echo "WARNING: NUT_SECONDARY_PASSWORD not set and no existing upsmon.conf;" >&2
+  echo "         NUT client NOT configured. Re-run with it set." >&2
+else
+  echo "MODE=netclient" > /etc/nut/nut.conf
+  install -m 0640 -o root -g nut /dev/null /etc/nut/upsmon.conf
+  # No POWERDOWNFLAG: only the primary (nas01) may tell the UPS to cut power.
+  printf '%s\n' \
+    "MONITOR closet@${NAS01_TS_IP} 1 secondary ${NUT_PW} secondary" \
+    "MINSUPPLIES 1" \
+    'SHUTDOWNCMD "/sbin/shutdown -h now"' \
+    > /etc/nut/upsmon.conf
+  systemctl enable nut-monitor.service
+  systemctl restart nut-monitor.service
+fi
 
 echo ""
 echo "=== Automated steps done. Manual steps remaining: ==="

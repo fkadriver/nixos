@@ -1,7 +1,7 @@
 # NUT (Network UPS Tools) server for the closet UPS (CyberPower CP1500PFCLCD,
 # USB 0764:0601, usbhid-ups driver). The host with the UPS's USB cable runs
-# the driver + upsd and is the upsmon primary. Other hosts and Home Assistant
-# read it over Tailscale on port 3493.
+# the driver + upsd and is the upsmon primary. Other hosts (nut-client.nix,
+# upsmon secondary) and Home Assistant read it over Tailscale on port 3493.
 #
 # Lives on nas01 (cable moved from vm01 on 2026-11-30, per
 # jen-acres-network-docs 12_UPS_POWER.md), so nas01's own shutdown never
@@ -45,6 +45,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    sops.secrets."nut/secondary_password" = { mode = "0400"; };
+
     power.ups = {
       enable = true;
       mode = "netserver";
@@ -67,6 +69,12 @@ in
         upsmon = {
           passwordFile = "${pwDir}/upsmon";
           upsmon = "primary";
+        };
+        # Shared by every upsmon secondary (nut-client.nix hosts and
+        # sands-bak01); password in sops so clients can have it too.
+        secondary = {
+          passwordFile = config.sops.secrets."nut/secondary_password".path;
+          upsmon = "secondary";
         };
         # Read-only account for HA's NUT integration (no actions/instcmds).
         homeassistant = {

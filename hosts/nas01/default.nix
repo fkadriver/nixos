@@ -65,9 +65,13 @@ let
     config = {
       services.shutdownListener.enable = true;
 
-      # Closet UPS USB cable moved here from vm01 on 2026-11-30. killPower
-      # stays off until the other hosts are NUT clients (see module).
-      services.nutServer.enable = true;
+      # Closet UPS USB cable moved here from vm01 on 2026-11-30. vm01, log01
+      # and sands-bak01 are upsmon secondaries, so nas01 goes down last and
+      # then has the UPS cut its outlets (everything restarts on mains return).
+      services.nutServer = {
+        enable = true;
+        killPower = true;
+      };
 
       # nas01 is headless (SSH/VNC-only, no console login or SDDM session), so
       # vscode-server.nix's PAM auto-unlock (wired to "login"/"sddm") never

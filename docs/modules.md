@@ -67,7 +67,8 @@ This document provides a high-level overview of all available modules in this re
 | `autorandr-profiles.nix` | Predefined autorandr display profiles |
 | `iphone.nix` | iPhone integration (photo sync, file transfer, device management) |
 | `printing.nix` | CUPS printing with Canon LBP162 and Avahi autodiscovery |
-| `nut-server.nix` | NUT server for the closet UPS (CyberPower, USB) — upsd on Tailscale port 3493, upsmon primary; enabled on nas01 |
+| `nut-server.nix` | NUT server for the closet UPS (CyberPower, USB) — upsd on Tailscale port 3493, upsmon primary; enabled on nas01, kill-power on (UPS cuts its outlets after nas01 shuts down last) |
+| `nut-client.nix` | NUT upsmon secondary for hosts on the closet UPS (vm01, log01); connects to nas01's Tailscale IP with the sops `nut/secondary_password`. sands-bak01 (Ubuntu) gets the same via `hosts/sands-bak01/setup.sh` step 18 |
 
 ## 3D Printing & Design
 
