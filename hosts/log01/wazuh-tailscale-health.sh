@@ -41,6 +41,16 @@ echo "tailscale_health: check=self backend_state=${BACKEND_STATE}"
 NOW_EPOCH=$(date +%s)
 KEY_EXPIRY_WARN_DAYS=14
 
+# Always-on infrastructure: offline for longer than INFRA_OFFLINE_MIN is
+# status=infra_offline (alerted, rule 100705). Everything else (laptops,
+# phones) stays unalerted. Added 2026-11-30 after sands-bak01 sat off the
+# tailnet for 23h unnoticed: its Wazuh agent kept reporting over the LAN, so
+# the server-disconnect rule (101100) never fired either. log01 runs this
+# check, so it isn't a peer here; its own outage shows as the HA heartbeat
+# going quiet.
+INFRA_HOSTS=" nas01 vm01 sands-bak01 OPNsense pihole01 pihole02 homeassistant "
+INFRA_OFFLINE_MIN=60
+
 echo "$STATUS" | jq -r '.Peer[] | [.HostName, .Online, (.KeyExpiry // "never"), (.LastSeen // "never"), .OS] | @tsv' |
 while IFS=$'\t' read -r name online key_expiry last_seen os; do
   name_safe=$(echo "$name" | tr ' ' '_')
@@ -56,6 +66,13 @@ while IFS=$'\t' read -r name online key_expiry last_seen os; do
       elif [ "$expiry_days" -lt "$KEY_EXPIRY_WARN_DAYS" ]; then
         status="key_expiring_soon"
       fi
+    fi
+  fi
+
+  if [ "$online" = "false" ] && [ "$status" = "ok" ] && [[ "$INFRA_HOSTS" == *" $name "* ]]; then
+    seen_epoch=$(date -d "$last_seen" +%s 2>/dev/null || echo 0)
+    if [ $(( (NOW_EPOCH - seen_epoch) / 60 )) -ge "$INFRA_OFFLINE_MIN" ]; then
+      status="infra_offline"
     fi
   fi
 
