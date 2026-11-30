@@ -58,6 +58,10 @@ in
         directives = [
           "vendorid = 0764"
           "productid = 0601"
+          # 2026-11-30 on nas01: a USB I/O error during nixos-rebuild left the
+          # driver "Reconnecting" with stale data until restarted by hand; the
+          # driver's own hint for that is pollonly (common on CyberPower).
+          "pollonly"
         ];
       };
 
