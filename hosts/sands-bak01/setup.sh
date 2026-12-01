@@ -44,7 +44,7 @@ NAS01_LAN_IP=192.168.10.20
 WAZUH_MANAGER_HOST=wazuh.warthog-royal.ts.net
 WAZUH_AGENT_VERSION=4.14.5-1
 
-echo "=== [1/18] Base packages ==="
+echo "=== [1/19] Base packages ==="
 apt-get update
 apt-get install -y \
   software-properties-common apt-transport-https ca-certificates \
@@ -57,7 +57,7 @@ apt-get install -y \
   tmux wget less vim \
   btop strace iperf3
 
-echo "=== [2/18] Passwordless sudo for scott ==="
+echo "=== [2/19] Passwordless sudo for scott ==="
 # This host isn't behind the nixos repo's narrowly-scoped
 # security.sudo.extraRules (nixos-rebuild/nix/tailscale/borg only) - it gets
 # full passwordless sudo instead, since it's single-user hardware with no
@@ -67,7 +67,7 @@ scott ALL=(ALL) NOPASSWD: ALL
 EOF
 visudo -c -f /etc/sudoers.d/scott-nopasswd
 
-echo "=== [3/18] Tailscale ==="
+echo "=== [3/19] Tailscale ==="
 if ! command -v tailscale >/dev/null 2>&1; then
   curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg \
     -o /usr/share/keyrings/tailscale-archive-keyring.gpg
@@ -78,7 +78,7 @@ if ! command -v tailscale >/dev/null 2>&1; then
 fi
 systemctl enable --now tailscaled
 
-echo "=== [4/18] Fix tailscaled boot ordering ==="
+echo "=== [4/19] Fix tailscaled boot ordering ==="
 # The stock unit only orders After=network-pre.target (fires very early,
 # before eno1 has DHCP/a default route). Confirmed live (2026-09-25):
 # tailscaled starting on a still-dead network hits "network is unreachable"
@@ -112,7 +112,7 @@ else
   echo "  'sudo tailscale up --ssh' by hand if this host predates it.)"
 fi
 
-echo "=== [5/18] xpra (remote GUI view, no VNC) ==="
+echo "=== [5/19] xpra (remote GUI view, no VNC) ==="
 if ! command -v xpra >/dev/null 2>&1; then
   curl -fsSL https://xpra.org/xpra.asc -o /usr/share/keyrings/xpra.asc
   cat > /etc/apt/sources.list.d/xpra.sources <<'EOF'
@@ -190,7 +190,7 @@ WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
 
-echo "=== [6/18] LightDM autologin (scott -> LXDE) ==="
+echo "=== [6/19] LightDM autologin (scott -> LXDE) ==="
 install -d /etc/lightdm/lightdm.conf.d
 cat > /etc/lightdm/lightdm.conf.d/50-autologin.conf <<'EOF'
 [Seat:*]
@@ -199,7 +199,7 @@ autologin-user-timeout=0
 autologin-session=LXDE
 EOF
 
-echo "=== [7/18] Chromium sandbox fix (AppArmor unprivileged userns) ==="
+echo "=== [7/19] Chromium sandbox fix (AppArmor unprivileged userns) ==="
 # Ubuntu 24.04 hardening (kernel.apparmor_restrict_unprivileged_userns=1)
 # blocks Electron/Chromium's sandbox from acquiring CAP_SYS_ADMIN, which
 # breaks the IDrive360 client GUI. Confirmed this session.
@@ -208,7 +208,7 @@ kernel.apparmor_restrict_unprivileged_userns=0
 EOF
 sysctl --system >/dev/null
 
-echo "=== [8/18] Disable all automatic updates ==="
+echo "=== [8/19] Disable all automatic updates ==="
 # Deliberate: an automatic update broke the nas01-backup VM in the past
 # (see MIGRATION.md in the idrive360 repo). This host is administered by
 # hand (apt run manually) instead - masked, not just disabled, so nothing
@@ -236,10 +236,10 @@ fi
 pro disable livepatch 2>/dev/null || true
 snap remove canonical-livepatch 2>/dev/null || true
 
-echo "=== [9/18] Timezone ==="
+echo "=== [9/19] Timezone ==="
 timedatectl set-timezone America/Chicago
 
-echo "=== [10/18] NFS mounts to nas01 ==="
+echo "=== [10/19] NFS mounts to nas01 ==="
 # /pool and /mnt: read-only, this host only ever reads source data for
 # backup. ~/git/idrive360: also read-only (nas01 exports it ro,root_squash
 # since 2026-11-17) - a live checkout edited on nas01, only read here (see
@@ -287,14 +287,14 @@ done
 systemctl daemon-reload
 mount -a || echo "  (some mounts may need tailscale/nas01 reachable first - rerun 'mount -a' later)"
 
-echo "=== [11/18] Starship prompt ==="
+echo "=== [11/19] Starship prompt ==="
 if ! command -v starship >/dev/null 2>&1; then
   curl -sS https://starship.rs/install.sh | sh -s -- -y
 fi
 su - scott -c 'grep -q "starship init bash" ~/.bashrc' || \
   su - scott -c 'printf "\n# Starship prompt\neval \"\$(starship init bash)\"\n" >> ~/.bashrc'
 
-echo "=== [12/18] Fleet SSH aliases + idrive-status ==="
+echo "=== [12/19] Fleet SSH aliases + idrive-status ==="
 # Matches modules/shell-aliases.nix in this repo (kept in sync by hand,
 # since this host can't import it directly).
 su - scott -c 'grep -q "Fleet SSH shortcuts" ~/.bashrc' || su - scott -c "cat >> ~/.bashrc" <<'EOF'
@@ -336,7 +336,7 @@ else
   echo "    sudo install -m 0755 ~/git/idrive360/idrive360-agent-status.sh /usr/local/bin/"
 fi
 
-echo "=== [13/18] Borg backup of /opt/IDrive360 ==="
+echo "=== [13/19] Borg backup of /opt/IDrive360 ==="
 # IDrive360 doesn't back up its own install/identity directory - despite
 # /opt/ being in its backup set, no backup log ever showed a [SUCCESS]
 # entry under /opt/IDrive360/ itself. That directory holds the exact
@@ -413,7 +413,7 @@ systemctl daemon-reload
 su - scott -c "BORG_RELOCATED_REPO_ACCESS_IS_OK=yes BORG_RSH='ssh -i $SCOTT_HOME/.ssh/id_ed25519_borg_lan -o StrictHostKeyChecking=accept-new' borg init --encryption none ssh://scott@${NAS01_LAN_IP}/pool/borg/sands-bak01" 2>/dev/null || true
 systemctl enable --now borg-backup-idrive360.timer
 
-echo "=== [14/18] Wazuh agent ==="
+echo "=== [14/19] Wazuh agent ==="
 if ! dpkg -l wazuh-agent >/dev/null 2>&1; then
   curl -sS -o /tmp/wazuh-agent.deb \
     "https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/wazuh-agent_${WAZUH_AGENT_VERSION}_amd64.deb"
@@ -961,7 +961,7 @@ if [ "$total_size_kb" -gt 0 ]; then
 fi
 DISKUSAGEEOF
 
-echo "=== [15/18] Tailscale self-heal timer ==="
+echo "=== [15/19] Tailscale self-heal timer ==="
 # 2026-11-30 rework, after a 23h outage: the old check only tried nas01, so
 # nas01 shutting down (UPS install, 2026-11-29 16:23) looked like a Tailscale
 # failure; the restarted tailscaled hung creating tailscale0 while the hard
@@ -1055,8 +1055,8 @@ declare -A MOUNT_PATHS=(
 # on the next access. Only when findmnt shows an nfs mount there, never the
 # autofs point under it (unmounting that disables the automount). Still bad
 # 30 min later -> same reboot path as tailscale. Added 2026-11-30 instead of
-# a check run from nas01, which can't reach this box when its tailscale is
-# down (no LAN SSH).
+# a check run from nas01, which only reaches this box over Tailscale for
+# routine jobs (LAN SSH, step 19, is a manual fallback).
 mounts_ok=1
 if reach "$NAS01_TS_IP"; then
   for unit in "${!MOUNT_PATHS[@]}"; do
@@ -1120,7 +1120,7 @@ EOF
 systemctl daemon-reload
 systemctl enable --now tailscale-selfheal.timer
 
-echo "=== [16/18] tmux + ghostty terminfo ==="
+echo "=== [16/19] tmux + ghostty terminfo ==="
 # Ghostty was added fleet-wide as the daily-driver terminal (see
 # modules/daily-driver.nix in this repo) - NixOS hosts get its terminfo
 # entry for free via environment.enableAllTerminfo (modules/common.nix),
@@ -1257,7 +1257,7 @@ bind k select-pane -U
 bind l select-pane -R
 TMUXCONFEOF
 
-echo "=== [17/18] Shutdown listener (HA closet high-temp automation) ==="
+echo "=== [17/19] Shutdown listener (HA closet high-temp automation) ==="
 # Hand-reimplemented equivalent of modules/shutdown-listener.nix (nas01/vm01/
 # log01) since this host has no flake target. HA Green's Core container has
 # no SSH client and sits on a different VLAN, so HA reaches this listener
@@ -1383,7 +1383,7 @@ systemctl enable shutdown-listener.service
 # the real token is written anyway. Enabled so it comes up on next reboot
 # once the token's in place.
 
-echo "=== [18/18] NUT client (closet UPS, nas01 is the server) ==="
+echo "=== [18/19] NUT client (closet UPS, nas01 is the server) ==="
 # upsmon secondary, same as modules/nut-client.nix on the NixOS hosts: on low
 # battery nas01 raises FSD, this box shuts down and logs out, nas01 goes down
 # last and has the UPS cut its outlets. Tailscale IP for the same
@@ -1412,6 +1412,47 @@ else
   systemctl enable nut-monitor.service
   systemctl restart nut-monitor.service
 fi
+
+echo "=== [19/19] LAN SSH fallback (from nas01 only) ==="
+# Emergency way in when this box's Tailscale is broken (2026-11-29: tailscaled
+# wedged for 23h and nothing could reach the box until a physical reboot).
+# Path: `tailscale ssh nas01`, then `ssh bak01-lan` (nas01's alias, see
+# hosts/nas01/default.nix; the private key is sops ssh/bak01_lan on nas01).
+# Both hosts are on VLAN 10; this box has a dnsmasq reservation on OPNsense
+# at 192.168.10.24 (MAC c4:65:16:a8:18:5b, set 2026-11-30).
+#
+# sshd listens on all addresses: tailscaled answers port 22 on the tailnet IP
+# itself (Tailscale SSH), and binding only 192.168.10.24 would race DHCP at
+# boot. Access is limited twice instead: AllowUsers only accepts scott coming
+# from nas01's LAN IP, and the one authorized key carries from="${NAS01_LAN_IP}".
+# Keys only, no root, no forwarding. Nothing is opened on the WAN side.
+apt-get install -y openssh-server
+cat > /etc/ssh/sshd_config.d/10-lan-fallback.conf <<SSHD
+# Managed by nixos repo hosts/sands-bak01/setup.sh (step 19). The first value
+# wins in sshd, and this file sorts before Ubuntu's 50-cloud-init.conf.
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+AllowUsers scott@${NAS01_LAN_IP}
+AllowTcpForwarding no
+AllowAgentForwarding no
+X11Forwarding no
+SSHD
+LAN_KEY='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPZy9tCAtvr53Mk8sEyikNvNnUtaisiOXHz7sa/+CayL scott@nas01->sands-bak01 LAN fallback'
+install -d -m 0700 -o scott -g scott "$SCOTT_HOME/.ssh"
+touch "$SCOTT_HOME/.ssh/authorized_keys"
+grep -qF "${LAN_KEY#ssh-ed25519 }" "$SCOTT_HOME/.ssh/authorized_keys" || \
+  echo "from=\"${NAS01_LAN_IP}\",restrict,pty $LAN_KEY" >> "$SCOTT_HOME/.ssh/authorized_keys"
+chown scott:scott "$SCOTT_HOME/.ssh/authorized_keys"
+chmod 0600 "$SCOTT_HOME/.ssh/authorized_keys"
+install -d -m 0755 /run/sshd   # sshd -t needs it; the service makes it at start
+sshd -t
+# Plain ssh.service instead of Ubuntu 24.04's socket activation: one fewer
+# layer to go wrong on the day this is needed.
+systemctl disable --now ssh.socket 2>/dev/null || true
+systemctl enable ssh.service
+systemctl restart ssh.service
 
 echo ""
 echo "=== Automated steps done. Manual steps remaining: ==="

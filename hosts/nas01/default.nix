@@ -180,6 +180,29 @@ let
         itemId  = "684bb68a-20cf-4664-8f23-b4dd00e79c5e";  # BW_Name: iDRAC nas01 ssh
       };
 
+      # LAN SSH fallback into sands-bak01 for when its Tailscale is broken
+      # (2026-11-29: tailscaled wedged 23h, box unreachable until a physical
+      # reboot). `tailscale ssh nas01`, then `ssh bak01-lan`. sands-bak01's
+      # sshd only lets scott in from 192.168.10.20 with this one key (its
+      # setup.sh step 19); its LAN address is a dnsmasq reservation on
+      # OPNsense. Key in sops since nothing else uses it.
+      sops.secrets."ssh/bak01_lan" = {
+        owner = "scott";
+        mode = "0400";
+        path = "/home/scott/.ssh/id_ed25519_bak01_lan";
+      };
+      programs.ssh.extraConfig = ''
+        Host bak01-lan
+          HostName 192.168.10.24
+          User scott
+          IdentityFile /home/scott/.ssh/id_ed25519_bak01_lan
+          IdentitiesOnly yes
+      '';
+      programs.ssh.knownHosts.sands-bak01-lan = {
+        hostNames = [ "bak01-lan" "192.168.10.24" ];
+        publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAj790WPJQKsPSMktgjaGNOhoSEWfH+KmU2ngTHJ8/SJ";
+      };
+
       # In-band IPMI to the iDRAC8's management controller. Dell's iDRAC
       # Service Module (iSM) has no NixOS package (RPM/DEB-only, bundles a
       # kernel module built against specific distro kernels), so this
