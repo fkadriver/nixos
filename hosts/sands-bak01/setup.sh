@@ -335,9 +335,9 @@ else
   echo "  ~/git/idrive360 not mounted yet - rerun this step once it is:"
   echo "    sudo install -m 0755 ~/git/idrive360/idrive360-agent-status.sh /usr/local/bin/"
 fi
-# idrive360-clear-stall.sh (same repo): clears a silently stalled scheduler (CDP
-# daemons not running after a reboot, dead-PID locks, stale cache/version). Run
-# 15 min after boot and hourly; it only acts when a stall is detected. Copied to
+# idrive360-clear-stall.sh (same repo): clears dead-PID locks once after every boot
+# (a pre-reboot lock blocked all jobs for ~24h on 2026-11-29), then hourly acts only
+# if no job log has been written for 3h; also fixes a stale cache/version. Copied to
 # /usr/local/bin (not run from the NFS checkout) so it still works if NFS hangs.
 # See the idrive360 repo's README.md, "Silent stall: no jobs at all" (2026-12-01).
 if [ -f "$SCOTT_HOME/git/idrive360/idrive360-clear-stall.sh" ]; then
