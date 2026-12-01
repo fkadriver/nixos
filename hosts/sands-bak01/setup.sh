@@ -566,6 +566,14 @@ emit_activity() {
     # 2026-11-30 boot), so allow BUSY_STALE_MINUTES while a job is alive.
     limit=$STALE_MINUTES
     pgrep -f -- "idrive360 --backup " >/dev/null && limit=$BUSY_STALE_MINUTES
+    # A backup-set scan or rescan runs as --db-writer-service (no --backup process)
+    # and blocks hourly syncs for ~2-3h; count it as busy too (2026-12-01).
+    local lk pid
+    for lk in /opt/IDrive360/idriveIt/user_profile/scott/*/CDP/bkpscan.lock \
+              /opt/IDrive360/idriveIt/user_profile/scott/*/CDP/rescan.lock; do
+        pid=$(grep -o -m1 '[0-9]\+' "$lk" 2>/dev/null | head -1) || true
+        if [ -n "$pid" ] && [ -d "/proc/$pid" ]; then limit=$BUSY_STALE_MINUTES; fi
+    done
     status=Active
     [ "$age" -ge "$limit" ] && status=Stale
     echo "idrive360_activity: status=${status} last_activity=${epoch} age_min=${age} log=${name}"
