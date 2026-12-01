@@ -335,6 +335,41 @@ else
   echo "  ~/git/idrive360 not mounted yet - rerun this step once it is:"
   echo "    sudo install -m 0755 ~/git/idrive360/idrive360-agent-status.sh /usr/local/bin/"
 fi
+# idrive360-clear-stall.sh (same repo): clears a silently stalled scheduler (CDP
+# daemons not running after a reboot, dead-PID locks, stale cache/version). Run
+# 15 min after boot and hourly; it only acts when a stall is detected. Copied to
+# /usr/local/bin (not run from the NFS checkout) so it still works if NFS hangs.
+# See the idrive360 repo's README.md, "Silent stall: no jobs at all" (2026-12-01).
+if [ -f "$SCOTT_HOME/git/idrive360/idrive360-clear-stall.sh" ]; then
+  install -m 0755 "$SCOTT_HOME/git/idrive360/idrive360-clear-stall.sh" \
+    /usr/local/bin/idrive360-clear-stall.sh
+else
+  echo "    sudo install -m 0755 ~/git/idrive360/idrive360-clear-stall.sh /usr/local/bin/"
+fi
+cat > /etc/systemd/system/idrive360-clear-stall.service <<'EOF'
+[Unit]
+Description=Detect and clear a silently stalled IDrive360 scheduler
+After=idrive360cron.service idrive360-dashboard.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/idrive360-clear-stall.sh
+TimeoutStartSec=15min
+EOF
+cat > /etc/systemd/system/idrive360-clear-stall.timer <<'EOF'
+[Unit]
+Description=Check IDrive360 for a silent stall 15 min after boot, then hourly
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1h
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now idrive360-clear-stall.timer
 
 echo "=== [13/19] Borg backup of /opt/IDrive360 ==="
 # IDrive360 doesn't back up its own install/identity directory - despite
@@ -501,6 +536,40 @@ to_mb() {
         *)  echo "unknown" ;;
     esac
 }
+
+# Activity / silent-stall check (2026-12-01). Every status above describes the LAST
+# job, so when IDrive stops running jobs entirely the last (successful) status keeps
+# being reported and nothing alerts. That happened twice: 1.5.2's self-update
+# (2026-11-02, ~3 days, no backups) and a reboot on 2026-11-29 after which the CDP
+# server never started and the scheduler logged "cdp job is already in progress"
+# every hour (~24h, no backups). In normal operation the hourly CDP sync appends to
+# CDP/DefaultBackupSet/LOGS every hour and the nightly writes Backup/.../LOGS, so the
+# newest write to either directory is never more than ~1h old. Older than
+# STALE_MINUTES = Stale (rule 100415, level 10). Printed as its own line from an EXIT
+# trap, so it is emitted even when the status file is missing (early exits below).
+#   idrive360_activity: status=Active|Stale last_activity=<epoch> age_min=<n> log=<newest log>
+STALE_MINUTES=180
+BUSY_STALE_MINUTES=720
+emit_activity() {
+    local newest epoch=0 name=none age status limit
+    newest=$(find /opt/IDrive360/idriveIt/user_profile/scott/*/Backup/DefaultBackupSet/LOGS \
+                  /opt/IDrive360/idriveIt/user_profile/scott/*/CDP/DefaultBackupSet/LOGS \
+                  -maxdepth 1 -type f -printf '%T@ %f\n' 2>/dev/null | sort -rn | head -1) || true
+    if [ -n "$newest" ]; then
+        epoch=${newest%%.*}
+        name=${newest#* }
+    fi
+    age=$(( ($(date +%s) - epoch) / 60 ))
+    # After CDP (re)starts, a full backup-set scan runs as `idrive360 --backup
+    # dashboard` and hourly CDP syncs are skipped until it ends (2h47m after the
+    # 2026-11-30 boot), so allow BUSY_STALE_MINUTES while a job is alive.
+    limit=$STALE_MINUTES
+    pgrep -f -- "idrive360 --backup " >/dev/null && limit=$BUSY_STALE_MINUTES
+    status=Active
+    [ "$age" -ge "$limit" ] && status=Stale
+    echo "idrive360_activity: status=${status} last_activity=${epoch} age_min=${age} log=${name}"
+}
+trap emit_activity EXIT
 
 STATUS_FILE=$(ls /opt/IDrive360/idriveIt/user_profile/scott/*/.userInfo/lastOnlineBackupStatus.json 2>/dev/null | head -1) || true
 
