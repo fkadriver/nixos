@@ -337,7 +337,8 @@ else
 fi
 # idrive360-clear-stall.sh (same repo): clears dead-PID locks once after every boot
 # (a pre-reboot lock blocked all jobs for ~24h on 2026-11-29), then hourly acts only
-# if no job log has been written for 3h; also fixes a stale cache/version. Copied to
+# if no job log has been written for 3h; also fixes a stale cache/version and starts
+# the CDP watcher (transient unit idrive360-cdp-watcher) if 1.6.0 left it down. Copied to
 # /usr/local/bin (not run from the NFS checkout) so it still works if NFS hangs.
 # See the idrive360 repo's README.md, "Silent stall: no jobs at all" (2026-12-01).
 if [ -f "$SCOTT_HOME/git/idrive360/idrive360-clear-stall.sh" ]; then
