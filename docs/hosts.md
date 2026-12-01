@@ -75,6 +75,7 @@ Then add to `.sops.yaml` and run `sops updatekeys secrets/secrets.yaml`.
 | Storage controller | Dell HBA330 (true HBA passthrough, `mpt3sas`) — replaced the stock PERC H730 RAID-on-chip card |
 | Key Features | ZFS (autoScrub/TRIM), NFS, syncthing-declarative, hd-idle spindown, Wazuh agent, IDrive360 in Docker, NUT server for the closet UPS (USB, `closet@nas01:3493` over Tailscale) |
 | Borg Repos | `/pool/borg/{nas01,latitude,vm01,log01,airbook,OTworkstation,sands-bak01}`, plus retired `airbook-darwin` (delete if space runs low) |
+| sands-bak01 fallback | `ssh bak01-lan` (192.168.10.24, LAN only) gets into sands-bak01 when its Tailscale is down; its sshd accepts only scott from nas01's LAN IP with the sops key `ssh/bak01_lan` (sands-bak01 setup.sh step 19) |
 
 **Note:** Headless server. ZFS pool and WD drive are not disko-managed — they survive OS reinstalls (`zpool import -f pool` once after install). IDrive360 runs in an `ubuntu:24.04` container because its installer self-updates at runtime. Borg's `BORG_RSH` uses `tailscale ssh` rather than pinned OpenSSH, so a future host-key rotation (e.g. another hardware swap) won't need manual re-pinning. See [nas01.md](nas01.md) for full reference, including the T330 migration history.
 
