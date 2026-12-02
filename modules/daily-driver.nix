@@ -311,6 +311,7 @@ PYEOF
       anki
       geany
       gimp
+      kdePackages.kclock  # countdown timers, stopwatch, alarms (works under XFCE too)
       git-lfs  # GRFICSv3 OT lab (large Docker image assets)
       syncthingtray-minimal
       wtfi2    # network path diagnostic TUI (binary: wtfi)
