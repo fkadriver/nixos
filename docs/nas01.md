@@ -326,6 +326,63 @@ specifically) plus a `darwin-rebuild switch`.
 
 ---
 
+## Closet Power-Down / Power-Up Order (planned outages)
+
+For planned work on closet power (e.g. rewiring, 2026-12-03). The closet UPS
+(see `modules/nut-server.nix`) feeds nas01, vm01, log01, sands-bak01 and
+OPNsense, plus the network gear and Pi-holes. Most of the closet depends on
+nas01 (NFS, Borg server, NUT server), and nas01 and the NFS clients depend
+on the network and Tailscale.
+
+**Shut down by hand, in this order:**
+1. sands-bak01 and vm01 (the NFS clients)
+2. log01
+3. nas01
+4. pihole01 / pihole02
+5. network gear (switch/APs, OPNsense, modem)
+6. UPS
+
+Don't just pull the UPS's mains with everything running. NUT then shuts the
+hosts down at low battery, and with `killPower = true` nas01 tells the UPS
+to cut its outlets, so everything powers back on **at once** when mains
+returns, skipping the order below.
+
+**Power up in this order:**
+1. **UPS, then modem → OPNsense → switch / APs.** Wait for working
+   internet: Tailscale needs it to reconnect cleanly, and sands-bak01's NFS
+   mounts and every NUT client use nas01's Tailscale IP.
+2. **pihole01 / pihole02**, so DNS is up before the servers start
+   resolving names.
+3. **nas01, and wait until it is fully up.** The T330 POST takes a few
+   minutes. Ready means `zpool status` shows ONLINE, NFS is exporting
+   (`showmount -e` or a real client), and `upsd` is running so the NUT
+   clients can connect.
+4. **log01** (any time; first means it captures everyone's boot logs; the
+   other hosts' rsyslog disk queues hold logs until it is back).
+5. **vm01 and sands-bak01, last.** vm01's Immich library is NFS from
+   `/pool/photos`. sands-bak01's IDrive360 backup sources `/pool` and `/mnt`
+   are NFS automounts from nas01. Its `idrive360-clear-stall.timer` runs
+   15 min after boot and starts the IDrive CDP watcher, which can start a
+   backup-set scan. Don't let that scan walk empty mount points: what IDrive
+   does with a backup set that suddenly looks empty is untested. If
+   sands-bak01 does boot first, the automounts time out (10s) and heal on
+   first access.
+
+**Expected afterwards (not faults):**
+- Borg repos show `STALE` until the next nightly completes.
+- IDrive360 may trigger Wazuh rule 100415 once (no job log for 3h), and the
+  missed 01:00 nightly re-runs ("run missed schedule" is on).
+- Wazuh alerts are held until log01 is back.
+
+**Check after power-up:**
+- nas01: `zpool status` clean, exports reachable from a client.
+- sands-bak01: `findmnt -T /mnt` and `findmnt -T /pool` show NFS. Watch
+  `/var/log/idrive360-clear-stall.log` for `STARTED CDP watcher` about
+  15 min after boot, then the next hourly CDP sync.
+- vm01: Immich loads photos.
+
+---
+
 ## Disaster Recovery — OS Disk Failure
 
 nas01's OS disk (a 500GB SATA HDD, behind the HBA330 backplane — see
