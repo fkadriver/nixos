@@ -30,6 +30,7 @@ This document provides a high-level overview of all available modules in this re
 
 | Module | Description |
 |--------|-------------|
+| `tether-notify-relay.nix` | Repeats Tether's iPhone notification popups from latitude on airbook, whose built-in BT 4.0 bonds BR/EDR only, so Tether's notification mirroring (ANCS) never comes up there. A `tether-notify-relay` user service on the sending host watches the session bus for `Notify` calls from `tetherd` and forwards each phone popup over Tailscale SSH to `tether-notify-relay show` on each target (logic in `tether-notify-relay.py`). Tether's per-app mutes and backlog suppression still apply. Tether's own prompts (`resident` hint) and Messages are skipped, since each host gets texts over its own MAP link (`relayMessages = true` to include them). Copies are display only. If a target is unreachable, popups for it are dropped for 60s and anything older than 2 minutes is never shown. Imported by `daily-driver.nix` (installs the receiver everywhere); senders set `services.tetherNotifyRelay.targets` (latitude: `[ "airbook" ]`). Drop that line once airbook has a BT 5.x adapter |
 | `tailscale.nix` | Tailscale VPN with firewall rules, DNS over TLS, DNSSEC. The paused Nebula replacement (`dnclient.nix`, `nebula.nix`) is in `archive/modules/`; see `docs/nebula.md` |
 | `wireless.nix` | WiFi auto-connect for JEN_ACRES network (WPA-PSK) |
 

@@ -30,6 +30,10 @@ let
       services.forscan.enable = true;
       services.esphomeFlash.enable = true;
 
+      # latitude's Bluetooth mirrors iPhone notifications (ANCS); airbook's
+      # built-in BT 4.0 can't, so repeat latitude's Tether popups there.
+      services.tetherNotifyRelay.targets = [ "airbook" ];
+
       # NFS mounts for nas01 shares via Tailscale
       fileSystems."/mnt/nas01/SANS" = {
         device = "nas01.warthog-royal.ts.net:/pool/shares/SANS";

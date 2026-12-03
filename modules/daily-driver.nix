@@ -43,6 +43,7 @@ in
     inputs.self.nixosModules.borg-backup
     inputs.self.nixosModules.home-design
     inputs.self.nixosModules.iphone
+    inputs.self.nixosModules.tether-notify-relay
     inputs.self.nixosModules.syncthing-declarative
     inputs.self.nixosModules.vscode
     inputs.self.nixosModules.pdf

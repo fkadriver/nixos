@@ -15,6 +15,7 @@ This document provides a brief overview of all host configurations in this repos
 | Key Features | Borg backup, 3D printing, Logitech support, multi-monitor, Immich machine learning worker |
 | Kali Linux | headless Docker container via the `kali` command, no VM layer needed (`docs/kali-docker.md`) |
 | Variants | `latitude-xfce`, `latitude-kde`, `latitude-minimal` |
+| Tether relay | Repeats its iPhone notification popups on airbook (`services.tetherNotifyRelay.targets`, see `tether-notify-relay.nix` in docs/modules.md) |
 | Tailscale tags | `tag:mgmt-admin` (SSH to all infra as scott), `tag:backup-client` (borg to nas01), `tag:container` (Immich ML) |
 
 **Immich ML worker:** `systemd.services.immich-ml-docker` runs the
@@ -137,6 +138,7 @@ on 2026-11-26, last present in commit `2ef6a2e`)
 | WiFi | Broadcom BCM4360 via unfree/insecure `broadcom-sta` (`wl`); open drivers blacklisted |
 | Disk | disko (`diskoConfigurations.airbook`): 1G EFI + LVM (8G swap + root). The SSD is `/dev/nvme0n1` (`/dev/sda` is the empty SD card reader) |
 | Bluetooth | SEENDA keyboard/mouse pairings deployed at activation (`hosts/airbook/bluetooth.nix`) |
+| iPhone notifications | Built-in BT 4.0 bonds BR/EDR only, so Tether can't mirror notifications here (texts, contacts and calls work). latitude relays its popups instead (`tether-notify-relay`); a USB BT 5.x adapter would make the relay unnecessary |
 | Syncthing | Uses the `airbook-darwin` device name (kept from macOS so latitude/nas01 folder lists didn't change) with its own ID (`ADVWXJD-…`); a reinstall means updating `deviceIds.airbook-darwin` in `modules/syncthing-declarative.nix` |
 | Backup | Borg to `nas01:/pool/borg/airbook` (new repo since 2026-11-23). The old `airbook-darwin` repo (359G, last written 2026-11-18) is kept as a cold copy, skipped by nas01's `borg-status`; **delete it if `/pool` runs low on space** |
 | Builds | `distributed-builds` peer: fetches fleet-built paths from other hosts (e.g. orca-slicer from latitude) and offloads builds to latitude/vm01. sshd runs on loopback only, like latitude |
