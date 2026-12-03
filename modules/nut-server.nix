@@ -147,6 +147,14 @@ in
     systemd.services.ups-endgame = lib.mkIf cfg.stayUp {
       description = "UPS low battery: wait for the other hosts, cut UPS power, recover NUT after";
       path = [ config.power.ups.package pkgs.iputils pkgs.util-linux pkgs.coreutils pkgs.systemd pkgs.gnugrep ];
+      # upsdrvctl looks for ups.conf in the package's etc/ without these (the
+      # power.ups units set them). Missing on 2026-12-03 test 2: "Can't open
+      # .../nut-2.8.4/etc/ups.conf", so the outlets were never cut and the UPS
+      # ran flat.
+      environment = {
+        NUT_CONFPATH = "/etc/nut";
+        NUT_STATEPATH = "/var/lib/nut";
+      };
       # Runs for the whole outage (waits for mains), so no start timeout.
       serviceConfig = {
         Type = "oneshot";
@@ -218,6 +226,13 @@ in
     # the driver, well inside upsmon's DEADTIME (90 s). Was every minute and
     # 30 s until 2026-12-03, which lost to the default 15 s DEADTIME. The log
     # line goes to syslog (log01/Wazuh) as nut-watchdog.
+    # A driver stuck after the I/O error ignores SIGTERM, so a restart waited out
+    # the default 90 s stop timeout before SIGKILL (2026-12-03 test 2: stale
+    # 12:31:36, restart 12:32:15, killed 12:33:45, back 12:33:46, but upsmon's
+    # DEADTIME had run out at 12:33:25). The fresh driver then worked, so the
+    # restart is the right fix; it just has to be quick.
+    systemd.services.upsdrv.serviceConfig.TimeoutStopSec = lib.mkForce "5s";
+
     systemd.services.nut-driver-watchdog = {
       description = "Restart the UPS driver when its data goes stale";
       after = [ "upsd.service" "upsdrv.service" ];
