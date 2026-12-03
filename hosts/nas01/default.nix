@@ -58,6 +58,7 @@ let
       inputs.self.nixosModules.distributed-builds
       inputs.self.nixosModules.shutdown-listener
       inputs.self.nixosModules.nut-client
+      inputs.self.nixosModules.opnsense-backup
       inputs.home-manager.nixosModules.home-manager
       (inputs.self.homeConfigurations.scott).nixosModule
     ];
@@ -70,9 +71,11 @@ let
       # stale; see modules/nut-server.nix). On low battery nas01 shuts down
       # with the others; vm01 waits for it to go quiet before the UPS cuts
       # power. BIOS AC power recovery set to On 2026-12-03 (iDRAC job
-      # JID_963418889138, applies at the next reboot), so it boots when the
+      # JID_963418889138, applied at the 2026-12-03 16:38 boot), so it boots when the
       # outlets come back.
       services.nutClient.enable = true;
+      # Nightly off-box copy of the OPNsense config (modules/opnsense-backup.nix).
+      services.opnsenseBackup.enable = true;
 
       # nas01 is headless (SSH/VNC-only, no console login or SDDM session), so
       # vscode-server.nix's PAM auto-unlock (wired to "login"/"sddm") never
