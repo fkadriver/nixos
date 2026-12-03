@@ -66,6 +66,9 @@ let
         percentageAction = 5;
         criticalPowerAction = "PowerOff";
       };
+      # upower is D-Bus activated; on a headless box nothing asks for it, so
+      # start it at boot or the critical action never runs.
+      systemd.services.upower.wantedBy = [ "multi-user.target" ];
 
       services.shutdownListener.enable = true;
 
