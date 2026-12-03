@@ -62,6 +62,9 @@ in
       serviceConfig = {
         Type = "oneshot";
         UMask = "0077";
+        # tailscale ssh keeps its known_hosts under $HOME/.config/tailscale.
+        StateDirectory = "opnsense-backup";
+        Environment = [ "HOME=/var/lib/opnsense-backup" ];
         TimeoutStartSec = "5min";
       };
       script = ''
