@@ -69,7 +69,7 @@ This document provides a high-level overview of all available modules in this re
 | `iphone.nix` | iPhone integration (photo sync, file transfer, device management) |
 | `printing.nix` | CUPS printing with Canon LBP162 and Avahi autodiscovery |
 | `nut-server.nix` | NUT server for the closet UPS (CyberPower, USB) — upsd on Tailscale port 3493, upsmon primary (DEADTIME 90 s), driver watchdog every 15 s. Enabled on vm01 (moved back from nas01 2026-12-03 after repeated USB stale-driver errors there) with `stayUp`: on low battery vm01 doesn't shut down; `ups-endgame` waits for nas01 to go quiet, has the UPS cut and restore its outlets (`shutdown.return`), then restarts NUT once mains is back |
-| `nut-client.nix` | NUT upsmon secondary (DEADTIME 90 s) for hosts on the closet UPS (nas01, log01); connects to vm01's Tailscale IP with the sops `nut/secondary_password`. sands-bak01 (Ubuntu) gets the same via `hosts/sands-bak01/setup.sh` step 18, and OPNsense via the `os-nut` plugin (netclient, same user) |
+| `nut-client.nix` | NUT upsmon secondary (DEADTIME 90 s) for hosts on the closet UPS (nas01, log01); connects to vm01's Tailscale IP with the sops `nut/secondary_password`. sands-bak01 (Ubuntu) gets the same via `hosts/sands-bak01/setup.sh` step 18. OPNsense is deliberately not a client (since 2026-12-03; it rides out outages) |
 
 ## 3D Printing & Design
 

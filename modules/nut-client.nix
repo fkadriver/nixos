@@ -1,8 +1,9 @@
 # NUT client (upsmon secondary) for hosts powered by the closet UPS. The UPS's
 # USB cable and the NUT server live on vm01 (nut-server.nix, the upsmon
 # primary, stayUp; moved back from nas01 2026-12-03). When the UPS reaches low
-# battery, vm01 raises FSD and each secondary (nas01, log01, sands-bak01,
-# OPNsense) shuts itself down. vm01 stays up on its own battery, waits for
+# battery, vm01 raises FSD and each secondary (nas01, log01, sands-bak01)
+# shuts itself down. OPNsense is deliberately not a client (2026-12-03): it
+# rides the outage out on ZFS so the network is there when power returns. vm01 stays up on its own battery, waits for
 # nas01 to go quiet, then has the UPS cut its outlets and restore them when
 # mains returns, so everything boots again.
 #
@@ -14,8 +15,8 @@
 #
 # The shared secondary password is in sops (`nut/secondary_password`); the
 # server's `secondary` user reads the same secret. sands-bak01 (Ubuntu) gets it
-# from hosts/sands-bak01/setup.sh instead, and OPNsense from its os-nut plugin
-# (netclient mode, set 2026-11-30).
+# from hosts/sands-bak01/setup.sh instead. OPNsense used its os-nut plugin
+# (netclient mode) from 2026-11-30 until it was disabled 2026-12-03.
 { inputs, ... }@flakeContext:
 { config, lib, ... }:
 
