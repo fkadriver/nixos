@@ -22,7 +22,7 @@ let
     ];
 
     config = {
-      # On the closet UPS; nas01 is the NUT server (shuts down last).
+      # On the closet UPS; vm01 is the NUT server (stays up, cuts power last).
       services.nutClient.enable = true;
 
       services.shutdownListener.enable = true;

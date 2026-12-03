@@ -3,9 +3,14 @@
 # the driver + upsd and is the upsmon primary. Other hosts (nut-client.nix,
 # upsmon secondary) and Home Assistant read it over Tailscale on port 3493.
 #
-# Lives on nas01 (cable moved from vm01 on 2026-11-30, per
-# jen-acres-network-docs 12_UPS_POWER.md), so nas01's own shutdown never
-# depends on the network.
+# Lives on vm01 (2026-11-27 to 11-30 and again since 2026-12-03). It ran on
+# nas01 from 2026-11-30 to 12-03, where the CyberPower driver hit USB I/O
+# errors and went stale four times (none in three days on vm01). One of those,
+# during the 2026-12-03 power-down test, made upsmon force a shutdown at 39%
+# charge. vm01 is a laptop: its own battery keeps it up after the UPS cuts its
+# outlets, so it can stay the primary through the whole outage (stayUp below)
+# instead of shutting down with everything else. Per
+# jen-acres-network-docs 12_UPS_POWER.md.
 #
 # Same access pattern as shutdown-listener.nix: upsd binds all addresses but
 # the firewall only opens 3493 on tailscale0, so HA (IoT VLAN) reaches it
@@ -39,8 +44,41 @@ in
       description = ''
         Tell the UPS to cut its outlets at the end of this host's low-battery
         shutdown (so everything reboots when mains returns). Only safe on the
-        last host to go down (nas01), once every other host is a NUT client.
+        last host to go down, once every other host is a NUT client. Ignored
+        when stayUp is set (the endgame service cuts power instead).
       '';
+    };
+
+    stayUp = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        For a primary with its own battery (vm01, a laptop). On low battery,
+        upsmon raises FSD as usual and every secondary shuts down, but this
+        host doesn't. upsmon's SHUTDOWNCMD starts ups-endgame.service instead,
+        which waits for waitForOffline to go quiet, has the UPS cut its
+        outlets and restore them when mains returns (shutdown.return), then
+        restarts NUT once the UPS is back online. This host then shuts itself
+        down only if its own battery runs low (upower).
+      '';
+    };
+
+    waitForOffline = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "192.168.10.20" ];
+      description = ''
+        With stayUp: addresses that must stop answering ping (20 s in a row)
+        before the UPS cuts power, plus a 60 s margin for their final
+        power-off. Capped at endgameMaxWait so a hung host can't hold power on
+        until the battery dies.
+      '';
+    };
+
+    endgameMaxWait = lib.mkOption {
+      type = lib.types.int;
+      default = 300;
+      description = "With stayUp: longest wait (seconds) for waitForOffline before cutting power anyway.";
     };
   };
 
@@ -93,7 +131,58 @@ in
         type = "primary";
       };
 
-      upsmon.settings.POWERDOWNFLAG = lib.mkIf (!cfg.killPower) (lib.mkForce null);
+      upsmon.settings = {
+        # Default 15 s. When the driver goes stale on battery, upsmon counts the
+        # UPS as dead after DEADTIME and forces a shutdown (2026-12-03: at 39%).
+        # The watchdog below restarts the driver within ~30 s, so give it time.
+        DEADTIME = 90;
+        POWERDOWNFLAG = lib.mkIf (cfg.stayUp || !cfg.killPower) (lib.mkForce null);
+        SHUTDOWNCMD = lib.mkIf cfg.stayUp
+          (lib.mkForce "${pkgs.systemd}/bin/systemctl start --no-block ups-endgame.service");
+      };
+    };
+
+    # stayUp: the primary's "shutdown". Runs as its own unit (not a child of
+    # upsmon) so it can restart upsmon at the end.
+    systemd.services.ups-endgame = lib.mkIf cfg.stayUp {
+      description = "UPS low battery: wait for the other hosts, cut UPS power, recover NUT after";
+      path = [ config.power.ups.package pkgs.iputils pkgs.util-linux pkgs.coreutils pkgs.systemd pkgs.gnugrep ];
+      # Runs for the whole outage (waits for mains), so no start timeout.
+      serviceConfig = {
+        Type = "oneshot";
+        TimeoutStartSec = "infinity";
+      };
+      script = ''
+        log() { logger -t ups-endgame -p daemon.warning "$*"; echo "$*"; }
+        ups=${cfg.upsName}@localhost
+        start=$(date +%s)
+        log "FSD on ${cfg.upsName}: waiting for ${lib.concatStringsSep " " cfg.waitForOffline} to power off"
+        for h in ${lib.escapeShellArgs cfg.waitForOffline}; do
+          quiet=0
+          while [ "$quiet" -lt 20 ]; do
+            if [ $(( $(date +%s) - start )) -ge ${toString cfg.endgameMaxWait} ]; then
+              log "$h still answering after ${toString cfg.endgameMaxWait} s, cutting power anyway"
+              break 2
+            fi
+            if ping -c1 -W1 "$h" >/dev/null 2>&1; then quiet=0; sleep 1; else quiet=$((quiet + 2)); sleep 1; fi
+          done
+          log "$h stopped answering"
+        done
+        [ ${toString (builtins.length cfg.waitForOffline)} -gt 0 ] && sleep 60
+        log "telling the UPS to cut its outlets (off after ups.delay.shutdown, back on after mains returns)"
+        # upsdrvctl shutdown replaces the running driver; start it again after.
+        upsdrvctl -u root shutdown ${cfg.upsName} || log "upsdrvctl shutdown failed"
+        systemctl restart upsdrv.service
+        # Give the UPS time to drop the outlets, then wait for mains and for the
+        # outlets to come back (ups.delay.start), so FSD isn't cleared early.
+        sleep 90
+        log "outlets should be off; waiting for mains"
+        until upsc "$ups" ups.status 2>/dev/null | grep -qw OL; do sleep 10; done
+        log "mains back; waiting for the outlets to return before clearing FSD"
+        sleep 180
+        systemctl restart upsdrv.service upsd.service upsmon.service
+        log "NUT restarted, status: $(upsc "$ups" ups.status 2>&1)"
+      '';
     };
 
     systemd.services.nut-passwords = {
@@ -124,9 +213,11 @@ in
     # twice on 2026-11-30 (14:55 during a rebuild, 15:19 around a closet power
     # event) it logged nut_libusb_get_report: Input/Output Error and stayed
     # stale until upsdrv was restarted by hand, pollonly or not. While stale,
-    # nothing gets a low-battery shutdown. Check every minute; if the data is
-    # still stale 30 s later (so a normal driver start isn't caught), restart
-    # the driver. The log line goes to syslog (log01/Wazuh) as nut-watchdog.
+    # nothing gets a low-battery shutdown. Check every 15 s; if the data is
+    # still stale 15 s later (so a normal driver start isn't caught), restart
+    # the driver, well inside upsmon's DEADTIME (90 s). Was every minute and
+    # 30 s until 2026-12-03, which lost to the default 15 s DEADTIME. The log
+    # line goes to syslog (log01/Wazuh) as nut-watchdog.
     systemd.services.nut-driver-watchdog = {
       description = "Restart the UPS driver when its data goes stale";
       after = [ "upsd.service" "upsdrv.service" ];
@@ -135,9 +226,9 @@ in
       script = ''
         stale() { upsc ${cfg.upsName}@localhost ups.status 2>&1 | grep -qE "Data stale|Driver not connected"; }
         stale || exit 0
-        sleep 30
+        sleep 15
         stale || exit 0
-        logger -t nut-watchdog -p daemon.warning "UPS ${cfg.upsName} data stale for 30s+, restarting upsdrv"
+        logger -t nut-watchdog -p daemon.warning "UPS ${cfg.upsName} data stale for 15s+, restarting upsdrv"
         systemctl restart upsdrv.service
         sleep 10
         logger -t nut-watchdog "after restart: $(upsc ${cfg.upsName}@localhost ups.status 2>&1)"
@@ -147,7 +238,8 @@ in
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnBootSec = "3min";
-        OnUnitActiveSec = "1min";
+        OnUnitActiveSec = "15s";
+        AccuracySec = "1s";
       };
     };
 

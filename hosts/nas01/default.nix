@@ -57,7 +57,7 @@ let
       inputs.self.nixosModules.nix-cache-proxy
       inputs.self.nixosModules.distributed-builds
       inputs.self.nixosModules.shutdown-listener
-      inputs.self.nixosModules.nut-server
+      inputs.self.nixosModules.nut-client
       inputs.home-manager.nixosModules.home-manager
       (inputs.self.homeConfigurations.scott).nixosModule
     ];
@@ -65,13 +65,14 @@ let
     config = {
       services.shutdownListener.enable = true;
 
-      # Closet UPS USB cable moved here from vm01 on 2026-11-30. vm01, log01
-      # and sands-bak01 are upsmon secondaries, so nas01 goes down last and
-      # then has the UPS cut its outlets (everything restarts on mains return).
-      services.nutServer = {
-        enable = true;
-        killPower = true;
-      };
+      # Closet UPS: upsmon secondary of vm01 (the USB cable was here
+      # 2026-11-30 to 12-03 and went back to vm01 after the driver kept going
+      # stale; see modules/nut-server.nix). On low battery nas01 shuts down
+      # with the others; vm01 waits for it to go quiet before the UPS cuts
+      # power. BIOS AC power recovery set to On 2026-12-03 (iDRAC job
+      # JID_963418889138, applies at the next reboot), so it boots when the
+      # outlets come back.
+      services.nutClient.enable = true;
 
       # nas01 is headless (SSH/VNC-only, no console login or SDDM session), so
       # vscode-server.nix's PAM auto-unlock (wired to "login"/"sddm") never

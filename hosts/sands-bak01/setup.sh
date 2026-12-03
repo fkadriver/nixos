@@ -1461,16 +1461,18 @@ systemctl enable shutdown-listener.service
 # the real token is written anyway. Enabled so it comes up on next reboot
 # once the token's in place.
 
-echo "=== [18/19] NUT client (closet UPS, nas01 is the server) ==="
+echo "=== [18/19] NUT client (closet UPS, vm01 is the server) ==="
 # upsmon secondary, same as modules/nut-client.nix on the NixOS hosts: on low
-# battery nas01 raises FSD, this box shuts down and logs out, nas01 goes down
-# last and has the UPS cut its outlets. Tailscale IP for the same
+# battery vm01 raises FSD, this box shuts down and logs out, vm01 (a laptop)
+# stays up and has the UPS cut its outlets once nas01 is down. Server moved
+# back from nas01 to vm01 2026-12-03. Tailscale IP for the same
 # DNS-at-a-bad-moment reason as the NFS mounts. The password is the sops
 # secret nut/secondary_password in the nixos repo; pass it in as
 #   sudo NUT_SECONDARY_PASSWORD=... bash setup.sh
 # (on latitude: sops -d --extract '["nut"]["secondary_password"]' secrets/secrets.yaml).
 # A re-run without it keeps the password already in upsmon.conf.
 apt-get install -y nut-client
+VM01_TS_IP=100.84.68.105
 NUT_PW="${NUT_SECONDARY_PASSWORD:-}"
 if [ -z "$NUT_PW" ] && [ -f /etc/nut/upsmon.conf ]; then
   NUT_PW=$(awk '/^MONITOR closet@/ {print $5}' /etc/nut/upsmon.conf)
@@ -1481,10 +1483,12 @@ if [ -z "$NUT_PW" ]; then
 else
   echo "MODE=netclient" > /etc/nut/nut.conf
   install -m 0640 -o root -g nut /dev/null /etc/nut/upsmon.conf
-  # No POWERDOWNFLAG: only the primary (nas01) may tell the UPS to cut power.
+  # No POWERDOWNFLAG: only the primary (vm01) may tell the UPS to cut power.
+  # DEADTIME 90: see modules/nut-client.nix.
   printf '%s\n' \
-    "MONITOR closet@${NAS01_TS_IP} 1 secondary ${NUT_PW} secondary" \
+    "MONITOR closet@${VM01_TS_IP} 1 secondary ${NUT_PW} secondary" \
     "MINSUPPLIES 1" \
+    "DEADTIME 90" \
     'SHUTDOWNCMD "/sbin/shutdown -h now"' \
     > /etc/nut/upsmon.conf
   systemctl enable nut-monitor.service

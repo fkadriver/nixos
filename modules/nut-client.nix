@@ -1,11 +1,12 @@
 # NUT client (upsmon secondary) for hosts powered by the closet UPS. The UPS's
-# USB cable and the NUT server live on nas01 (nut-server.nix, the upsmon
-# primary). When the UPS reaches low battery, nas01 raises FSD; each secondary
-# shuts itself down and logs out, nas01 waits for them (HOSTSYNC), then shuts
-# down last and, with killPower on, tells the UPS to cut its outlets so
-# everything boots again when mains returns.
+# USB cable and the NUT server live on vm01 (nut-server.nix, the upsmon
+# primary, stayUp; moved back from nas01 2026-12-03). When the UPS reaches low
+# battery, vm01 raises FSD and each secondary (nas01, log01, sands-bak01,
+# OPNsense) shuts itself down. vm01 stays up on its own battery, waits for
+# nas01 to go quiet, then has the UPS cut its outlets and restore them when
+# mains returns, so everything boots again.
 #
-# Connects to nas01's Tailscale IP, not a hostname, so a MagicDNS hiccup
+# Connects to vm01's Tailscale IP, not a hostname, so a MagicDNS hiccup
 # during an outage can't stop the shutdown signal (same reasoning as
 # sands-bak01's NFS mounts). Tailscale peers on the closet LAN talk directly,
 # so this keeps working while the internet is down. upsd only listens on
@@ -27,7 +28,7 @@ in
 
     server = lib.mkOption {
       type = lib.types.str;
-      default = "100.73.114.76"; # nas01 (Tailscale)
+      default = "100.84.68.105"; # vm01 (Tailscale)
       description = "Address of the NUT server (upsd).";
     };
 
@@ -52,8 +53,14 @@ in
         type = "secondary";
       };
 
-      # Only the primary (nas01) may tell the UPS to cut power.
-      upsmon.settings.POWERDOWNFLAG = lib.mkForce null;
+      upsmon.settings = {
+        # Only the primary (vm01) may tell the UPS to cut power.
+        POWERDOWNFLAG = lib.mkForce null;
+        # Default 15 s. On battery, losing the server (or its driver going
+        # stale) for DEADTIME counts as critical and shuts this host down. The
+        # server's watchdog recovers a stale driver in ~30 s.
+        DEADTIME = 90;
+      };
     };
   };
 }

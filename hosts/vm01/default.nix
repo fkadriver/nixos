@@ -26,7 +26,7 @@ let
       (inputs.self.homeConfigurations.scott).nixosModule
       inputs.self.nixosModules.common
       inputs.self.nixosModules.bitwarden
-      inputs.self.nixosModules.nut-client
+      inputs.self.nixosModules.nut-server
       inputs.self.nixosModules.bitwarden-scott
       inputs.self.nixosModules.tsauth
       inputs.self.nixosModules.borg-backup
@@ -43,8 +43,29 @@ let
     ];
 
     config = {
-      # On the closet UPS; nas01 is the NUT server (shuts down last).
-      services.nutClient.enable = true;
+      # Closet UPS USB cable is here (moved back from nas01 2026-12-03, see
+      # modules/nut-server.nix). upsmon primary that stays up on the laptop
+      # battery: on low battery the secondaries shut down, then ups-endgame
+      # waits for nas01 (LAN IP) to go quiet and has the UPS cut its outlets
+      # and restore them when mains returns.
+      services.nutServer = {
+        enable = true;
+        killPower = true;
+        stayUp = true;
+        waitForOffline = [ "192.168.10.20" ]; # nas01
+      };
+
+      # The battery holds ~9% of its design capacity (663/7236 mAh, 2026-12-03),
+      # roughly 20-30 min. Enough to outlast the shutdown sequence; in a longer
+      # outage power off cleanly before it runs flat. Boots again on AC
+      # (BIOS power-on-AC set by Scott).
+      services.upower = {
+        enable = true;
+        percentageLow = 15;
+        percentageCritical = 8;
+        percentageAction = 5;
+        criticalPowerAction = "PowerOff";
+      };
 
       services.shutdownListener.enable = true;
 
