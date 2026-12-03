@@ -57,7 +57,8 @@ in
       description = "Back up the OPNsense config to ${cfg.dir}";
       after = [ "network-online.target" "tailscaled.service" ];
       wants = [ "network-online.target" ];
-      path = [ config.services.tailscale.package pkgs.coreutils pkgs.gnugrep pkgs.util-linux pkgs.diffutils pkgs.findutils ];
+      # tailscale ssh execs the system ssh client.
+      path = [ config.services.tailscale.package pkgs.openssh pkgs.coreutils pkgs.gnugrep pkgs.util-linux pkgs.diffutils pkgs.findutils ];
       serviceConfig = {
         Type = "oneshot";
         UMask = "0077";
