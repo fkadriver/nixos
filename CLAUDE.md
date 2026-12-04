@@ -241,7 +241,7 @@ sudo reboot
   the long-lived token in sops (`home-assistant/agent_token`, shared by all
   daily drivers) unless `preferences.toml` already says `registered = true`,
   then runs it. Manual equivalent: `go-hass-agent register --force --server
-  https://homeassistant.warthog-royal.ts.net --token <token>`.
+  https://ha01.warthog-royal.ts.net --token <token>`.
 
 ### Dell Latitude E7270 (vm01)
 - **Purpose**: Immich app + Postgres (frontend/database only — library data lives on nas01)

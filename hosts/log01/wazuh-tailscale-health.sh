@@ -48,7 +48,7 @@ KEY_EXPIRY_WARN_DAYS=14
 # the server-disconnect rule (101100) never fired either. log01 runs this
 # check, so it isn't a peer here; its own outage shows as the HA heartbeat
 # going quiet.
-INFRA_HOSTS=" nas01 vm01 sands-bak01 OPNsense pihole01 pihole02 homeassistant "
+INFRA_HOSTS=" nas01 vm01 sands-bak01 OPNsense pihole01 pihole02 ha01 "
 INFRA_OFFLINE_MIN=60
 
 echo "$STATUS" | jq -r '.Peer[] | [.HostName, .Online, (.KeyExpiry // "never"), (.LastSeen // "never"), .OS] | @tsv' |

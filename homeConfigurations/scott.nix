@@ -44,7 +44,7 @@ let
             log01    = "tailscale ssh log01";
             otworkstation = "tailscale ssh OTworkstation";
             ot       = "tailscale ssh OTworkstation";
-            ha       = "tailscale ssh root@homeassistant";
+            ha       = "tailscale ssh root@ha01";
 
             # Tailscale troubleshooting
             ts-status   = "tailscale status";

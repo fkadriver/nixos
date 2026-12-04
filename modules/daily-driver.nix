@@ -356,7 +356,7 @@ PYEOF
       # profile → security (HA listens on port 80, not 8123; this is HA's
       # advertised external URL, so it also works off-LAN over Tailscale):
       #   go-hass-agent register \
-      #     --server https://homeassistant.warthog-royal.ts.net --token <token>
+      #     --server https://ha01.warthog-royal.ts.net --token <token>
       # The go-hass-agent user service below then starts it at login.
       go-hass-agent
 
@@ -378,7 +378,7 @@ PYEOF
         name = "home-assistant";
         desktopName = "Home Assistant";
         comment = "Jen Acres home automation dashboard";
-        exec = "firefox --new-window https://homeassistant.warthog-royal.ts.net";
+        exec = "firefox --new-window https://ha01.warthog-royal.ts.net";
         categories = [ "Network" ];
       })
 
@@ -439,7 +439,7 @@ PYEOF
           ${isRegistered} && exit 0
           # --force: an unregistered first run leaves a partial config behind.
           exec ${pkgs.go-hass-agent}/bin/go-hass-agent register --force \
-            --server https://homeassistant.warthog-royal.ts.net \
+            --server https://ha01.warthog-royal.ts.net \
             --token "$(< ${token})"
         '';
         ExecStart = "${pkgs.go-hass-agent}/bin/go-hass-agent run";
