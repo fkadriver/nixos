@@ -58,8 +58,9 @@ in
         host doesn't. upsmon's SHUTDOWNCMD starts ups-endgame.service instead,
         which waits for waitForOffline to go quiet, has the UPS cut its
         outlets and restore them when mains returns (shutdown.return), then
-        restarts NUT once the UPS is back online. This host then shuts itself
-        down only if its own battery runs low (upower).
+        restarts NUT once the UPS is back online. This host never powers
+        itself off: in a long outage it runs until its battery is flat, so it
+        boots when AC returns (a clean poweroff would leave it off).
       '';
     };
 

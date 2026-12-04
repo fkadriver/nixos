@@ -62,19 +62,14 @@ let
       };
 
       # The battery holds ~9% of its design capacity (663/7236 mAh, 2026-12-03),
-      # roughly 20-30 min. Enough to outlast the shutdown sequence; in a longer
-      # outage power off cleanly before it runs flat. Boots again on AC
-      # (BIOS power-on-AC set by Scott).
-      services.upower = {
-        enable = true;
-        percentageLow = 15;
-        percentageCritical = 8;
-        percentageAction = 5;
-        criticalPowerAction = "PowerOff";
-      };
-      # upower is D-Bus activated; on a headless box nothing asks for it, so
-      # start it at boot or the critical action never runs.
-      systemd.services.upower.wantedBy = [ "multi-user.target" ];
+      # roughly 20-30 min. Enough to outlast the shutdown sequence. In a longer
+      # outage vm01 deliberately does NOT power off: it runs until the battery
+      # is flat. A clean poweroff leaves it off when AC returns (no power-on-AC
+      # option in its BIOS), while a laptop whose battery died powers back on
+      # when AC comes back, then runs NUT and ups-endgame's WoL for the rest.
+      # upower with criticalPowerAction = "PowerOff" was removed 2026-12-04
+      # for that reason (Scott). Cost: an unclean stop (journaled ext4,
+      # docker), accepted.
 
       services.shutdownListener.enable = true;
 
