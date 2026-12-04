@@ -181,13 +181,17 @@ in
         # upsdrvctl shutdown replaces the running driver; start it again after.
         upsdrvctl -u root shutdown ${cfg.upsName} || log "upsdrvctl shutdown failed"
         systemctl restart upsdrv.service
-        # Give the UPS time to drop the outlets, then wait for mains and for the
-        # outlets to come back (ups.delay.start), so FSD isn't cleared early.
+        # Give the UPS time to drop the outlets, then wait for mains.
         sleep 90
         log "outlets should be off; waiting for mains"
         until upsc "$ups" ups.status 2>/dev/null | grep -qw OL; do sleep 10; done
-        log "mains back; waiting for the outlets to return before clearing FSD"
-        sleep 180
+        # Clear FSD well before the outlets return (ups.delay.start, 120 s after
+        # mains): a secondary that boots and still sees FSD shuts straight down
+        # again. Was a 180 s wait until 2026-12-03, which left FSD set for about
+        # a minute after the outlets came back. The HA FSD shutdown that the
+        # wait protected was removed the same day.
+        log "mains back; clearing FSD before the outlets return"
+        sleep 15
         systemctl restart upsdrv.service upsd.service upsmon.service
         log "NUT restarted, status: $(upsc "$ups" ups.status 2>&1)"
       '';
