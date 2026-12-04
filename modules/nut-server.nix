@@ -234,9 +234,16 @@ in
         ${lib.optionalString (cfg.wakeAfter != [ ]) ''
           for round in 1 2 3; do
             for mac in ${lib.escapeShellArgs cfg.wakeAfter}; do
-              if ! wakeonlan -i ${cfg.wakeBroadcast} "$mac" >/dev/null 2>&1; then
-                log "wakeonlan $mac failed"
-              fi
+              # Every variant, every round: in the 2026-12-04 sands-bak01 test a
+              # single subnet-broadcast packet to port 9 didn't wake it, and a
+              # batch of subnet + 255.255.255.255 on ports 9 and 7 did.
+              for dst in ${cfg.wakeBroadcast} 255.255.255.255; do
+                for port in 9 7; do
+                  if ! wakeonlan -i "$dst" -p "$port" "$mac" >/dev/null 2>&1; then
+                    log "wakeonlan $mac to $dst:$port failed"
+                  fi
+                done
+              done
             done
             if [ "$round" -lt 3 ]; then sleep 60; fi
           done
