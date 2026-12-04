@@ -261,6 +261,30 @@ in
       "text/x-config" = lib.mkDefault "geany.desktop";
     };
 
+    # Aruba 2530 switch: SSH is key-only (2026-12-04). This RSA key is the
+    # switch's only authorized key; a copy is kept in Bitwarden ("aruba2530
+    # ssh"). The switch's Mocana SSH server only verifies SHA-1 ssh-rsa
+    # signatures for user keys, hence PubkeyAcceptedAlgorithms. It's reachable
+    # only from VLAN 1. Setup, quirks and recovery: jen_acres-network
+    # STRUCTURE.md, "Switch Management Access".
+    sops.secrets."ssh/aruba2530" = {
+      owner = "scott";
+      mode = "0400";
+      path = "/home/scott/.ssh/aruba2530_rsa";
+    };
+    programs.ssh.extraConfig = ''
+      Host aruba2530 aruba2530.internal
+        HostName 192.168.1.2
+        User scott
+        IdentityFile /home/scott/.ssh/aruba2530_rsa
+        IdentitiesOnly yes
+        PubkeyAcceptedAlgorithms ssh-rsa
+    '';
+    programs.ssh.knownHosts.aruba2530 = {
+      hostNames = [ "aruba2530" "aruba2530.internal" "192.168.1.2" ];
+      publicKey = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDCgX/aMjYwLb8TWyghdGVJ8Q8FXzafcHWhoGuPBGARjuYOhOcROSVpQg5/8YUsC/iaMKUP19obLQTBr6Jkq1WLy6bRB03xi6fhZ2FeRuSkdnOr2+DvWJVQWxPofBNSm50wDx5ZxpTWJuinNbhGJhc8oIJlMGWL0rusKUFtyLEHXpGVEtGRnoG4KvnMqG9FJVXu/lU8fr+cR1Yad/jp2cujpjLF3DRe7R98UueU5jvyvqTGThBPXia/Slpak9qVNzdZ+D2DLo/AGwnSi+PlvNkdIKaaLlCvue2Ifuq9IvDWF2TuQZiMca5melV8QzLaDnNUBuDub4XdKxXajh641WCH";
+    };
+
     # Syncthing Tray, preconfigured with this host's and nas01's Syncthing.
     sops.secrets."syncthing_nas01_apikey" = {
       owner = "scott";
