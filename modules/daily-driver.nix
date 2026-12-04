@@ -460,6 +460,14 @@ PYEOF
           ${isRegistered} || [ -r ${token} ]
         '';
         ExecStartPre = pkgs.writeShellScript "go-hass-agent-register" ''
+          # HA was renamed homeassistant -> ha01 on 2026-12-04 and the old
+          # Tailscale name no longer resolves. Repoint an existing registration
+          # in place (same webhook, same HA device) instead of re-registering,
+          # which would create a new device and *_2 entity IDs.
+          prefs="$HOME/.config/go-hass-agent/preferences.toml"
+          if [ -f "$prefs" ] && ${pkgs.gnugrep}/bin/grep -q '://homeassistant\.warthog-royal\.ts\.net' "$prefs"; then
+            ${pkgs.gnused}/bin/sed -i 's#://homeassistant\.warthog-royal\.ts\.net#://ha01.warthog-royal.ts.net#g' "$prefs"
+          fi
           ${isRegistered} && exit 0
           # --force: an unregistered first run leaves a partial config behind.
           exec ${pkgs.go-hass-agent}/bin/go-hass-agent register --force \
