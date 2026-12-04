@@ -53,6 +53,12 @@ let
         killPower = true;
         stayUp = true;
         waitForOffline = [ "192.168.10.20" ]; # nas01
+        # WoL fallback after an outage (needs WoL on in each BIOS, 2026-12-04).
+        # nas01 isn't here: it boots on AC (iDRAC AcPwrRcvry On).
+        wakeAfter = [
+          "80:ee:73:e4:60:93" # log01 eno1
+          "c4:65:16:a8:18:5b" # sands-bak01 eno1
+        ];
       };
 
       # The battery holds ~9% of its design capacity (663/7236 mAh, 2026-12-03),

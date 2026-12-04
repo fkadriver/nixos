@@ -24,6 +24,10 @@ let
     config = {
       # On the closet UPS; vm01 is the NUT server (stays up, cuts power last).
       services.nutClient.enable = true;
+      # Wake-on-LAN (magic packet only) so vm01's ups-endgame can wake log01
+      # if it shut down but the UPS outlets never cycled (2026-12-04). Also
+      # needs WoL on in the BIOS, and ErP off.
+      networking.interfaces.eno1.wakeOnLan.enable = true;
 
       services.shutdownListener.enable = true;
 

@@ -80,6 +80,25 @@ in
       default = 300;
       description = "With stayUp: longest wait (seconds) for waitForOffline before cutting power anyway.";
     };
+
+    wakeAfter = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "80:ee:73:e4:60:93" ];
+      description = ''
+        With stayUp: MAC addresses to send Wake-on-LAN magic packets to once
+        the UPS has been back on mains for 2 minutes (the end of
+        ups-endgame). A fallback for when the outlet cycle didn't happen, so
+        the hosts that shut down cleanly never saw AC drop and stay off.
+        Hosts already running ignore the packet.
+      '';
+    };
+
+    wakeBroadcast = lib.mkOption {
+      type = lib.types.str;
+      default = "192.168.10.255";
+      description = "Broadcast address the magic packets go to (the closet LAN).";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -146,7 +165,7 @@ in
     # upsmon) so it can restart upsmon at the end.
     systemd.services.ups-endgame = lib.mkIf cfg.stayUp {
       description = "UPS low battery: wait for the other hosts, cut UPS power, recover NUT after";
-      path = [ config.power.ups.package pkgs.iputils pkgs.util-linux pkgs.coreutils pkgs.systemd pkgs.gnugrep ];
+      path = [ config.power.ups.package pkgs.iputils pkgs.util-linux pkgs.coreutils pkgs.systemd pkgs.gnugrep pkgs.wakeonlan ];
       # upsdrvctl looks for ups.conf in the package's etc/ without these (the
       # power.ups units set them). Missing on 2026-12-03 test 2: "Can't open
       # .../nut-2.8.4/etc/ups.conf", so the outlets were never cut and the UPS
@@ -208,6 +227,20 @@ in
         done
         systemctl start upsmon.service
         log "UPS on mains for 2 min; upsmon started, status: $(upsc "$ups" ups.status 2>&1)"
+        # Wake-on-LAN fallback (needs WoL enabled in each host's BIOS). Three
+        # rounds, a minute apart, in case a host is mid-POST or its NIC was
+        # still coming up.
+        ${lib.optionalString (cfg.wakeAfter != [ ]) ''
+          for round in 1 2 3; do
+            for mac in ${lib.escapeShellArgs cfg.wakeAfter}; do
+              if ! wakeonlan -i ${cfg.wakeBroadcast} "$mac" >/dev/null 2>&1; then
+                log "wakeonlan $mac failed"
+              fi
+            done
+            if [ "$round" -lt 3 ]; then sleep 60; fi
+          done
+          log "sent Wake-on-LAN to ${lib.concatStringsSep " " cfg.wakeAfter}"
+        ''}
       '';
     };
 
