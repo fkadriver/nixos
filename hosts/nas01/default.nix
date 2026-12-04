@@ -274,12 +274,21 @@ let
         description = "Syslog Collector Docker Compose Stack";
         wantedBy = [ "multi-user.target" ];
         after = [ "bitwarden-secrets-sync.service" "docker.service" "network-online.target" ];
-        wants = [ "network-online.target" ];
-        requires = [ "bitwarden-secrets-sync.service" "docker.service" ];
+        # Docker is wanted, not required: at boot nas01's first dockerd start
+        # times out waiting for containerd and systemd restarts it, and with
+        # Requires that first failure failed this job for good. It happened on
+        # both 2026-12-04 boots, so HA's and the fleet's syslog went uncollected
+        # from 08:42 to 13:37. Instead wait for the daemon, and retry on failure.
+        wants = [ "network-online.target" "docker.service" ];
+        requires = [ "bitwarden-secrets-sync.service" ];
         unitConfig.RequiresMountsFor = "/var/log/remote";
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          ExecStartPre = "${pkgs.bash}/bin/bash -c 'until ${pkgs.docker}/bin/docker info >/dev/null 2>&1; do sleep 3; done'";
+          TimeoutStartSec = "10min";
+          Restart = "on-failure";
+          RestartSec = "30s";
           WorkingDirectory = "/home/scott/git/syslog-tailscale";
           ExecStart = tsDockerSidecarStart;
           ExecStop = "${pkgs.docker}/bin/docker compose down";
