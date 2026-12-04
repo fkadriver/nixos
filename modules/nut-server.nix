@@ -178,22 +178,36 @@ in
         done
         [ ${toString (builtins.length cfg.waitForOffline)} -gt 0 ] && sleep 60
         log "telling the UPS to cut its outlets (off after ups.delay.shutdown, back on after mains returns)"
+        # Test 3 (2026-12-04) showed the outlet cycle can't be read over USB:
+        # while the outlets were off the UPS reported OB even with mains back,
+        # then its USB device vanished ("No matching HID UPS found") until the
+        # outlets returned. The old tail restarted upsmon in that window; its
+        # first reading was OB, the link then went stale, and 90 s later
+        # (DEADTIME) it set FSD again and re-ran this script.
+        #
+        # So: stop upsmon here, before anything else, so nothing can set FSD
+        # again during the cycle. Once the outlets are off (all the
+        # secondaries are down by then), restart upsd and the driver to clear
+        # FSD before any of them boot. Start upsmon again only when the UPS
+        # has read OL, with fresh data, for 2 minutes in a row.
+        systemctl stop upsmon.service
         # upsdrvctl shutdown replaces the running driver; start it again after.
         upsdrvctl -u root shutdown ${cfg.upsName} || log "upsdrvctl shutdown failed"
-        systemctl restart upsdrv.service
-        # Give the UPS time to drop the outlets, then wait for mains.
-        sleep 90
-        log "outlets should be off; waiting for mains"
-        until upsc "$ups" ups.status 2>/dev/null | grep -qw OL; do sleep 10; done
-        # Clear FSD well before the outlets return (ups.delay.start, 120 s after
-        # mains): a secondary that boots and still sees FSD shuts straight down
-        # again. Was a 180 s wait until 2026-12-03, which left FSD set for about
-        # a minute after the outlets came back. The HA FSD shutdown that the
-        # wait protected was removed the same day.
-        log "mains back; clearing FSD before the outlets return"
-        sleep 15
-        systemctl restart upsdrv.service upsd.service upsmon.service
-        log "NUT restarted, status: $(upsc "$ups" ups.status 2>&1)"
+        # Outlets go off ups.delay.shutdown (60 s) after the command.
+        sleep 75
+        systemctl restart upsdrv.service upsd.service || true
+        log "outlets should be off; FSD cleared (upsd restarted), upsmon stopped until the UPS is steady on mains"
+        steady=0
+        while [ "$steady" -lt 120 ]; do
+          sleep 10
+          if upsc "$ups" ups.status 2>/dev/null | grep -qw OL; then
+            steady=$((steady + 10))
+          else
+            steady=0
+          fi
+        done
+        systemctl start upsmon.service
+        log "UPS on mains for 2 min; upsmon started, status: $(upsc "$ups" ups.status 2>&1)"
       '';
     };
 
