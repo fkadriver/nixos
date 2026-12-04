@@ -77,6 +77,12 @@ let
       # Nightly off-box copy of the OPNsense config (modules/opnsense-backup.nix).
       services.opnsenseBackup.enable = true;
 
+      # iDRAC by name for the idrac-nas01 alias. The Pi-holes have it too, but
+      # systemd-resolved doesn't send single-label names to DNS (and MagicDNS is
+      # the global resolver here), so it never resolved on nas01 (2026-12-03).
+      # /etc/hosts also works while the Pi-holes are down in an outage.
+      networking.hosts."192.168.10.19" = [ "idrac-nas01" ];
+
       # nas01 is headless (SSH/VNC-only, no console login or SDDM session), so
       # vscode-server.nix's PAM auto-unlock (wired to "login"/"sddm") never
       # fires here. Every SSH session then tries to prompt gnome-keyring to
