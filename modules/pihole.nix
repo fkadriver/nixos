@@ -363,8 +363,14 @@
     networking.nameservers = lib.mkDefault [ "127.0.0.1" "1.1.1.2" ];
 
     # Local DNS entries — shared across all Pi-hole instances
+    # Each bare name also gets a .internal name (2026-12-03). systemd-resolved
+    # clients (the NixOS hosts) never send a single-label name to DNS, only
+    # name.<search domain>, so a bare name like aruba2530 doesn't resolve there;
+    # a dotted name does. Bare names stay for clients and configs that already
+    # use them. Use the .internal name in new configs. .internal is the
+    # reserved private TLD (macOS sends .local to mDNS instead).
     networking.extraHosts = ''
-      192.168.10.21 unifi
+      192.168.10.21 unifi unifi.internal
       # OPNsense web UI FQDN: LAN-side answer so non-Tailscale clients get the
       # LAN address and the Tailscale LE certificate still matches. Tailscale
       # clients resolve this via MagicDNS (100.x) instead and never ask Pi-hole.
@@ -374,11 +380,11 @@
       # only served on its Tailscale address. /etc/hosts (not dns.hosts) so AAAA
       # gets NODATA instead of NXDOMAIN, which musl treats as "no such name".
       100.123.7.26  unifi.warthog-royal.ts.net
-      192.168.1.2   aruba2530  # HPE Aruba 2530-24G PoE+ (SW01)
-      192.168.1.3   sw02  # TL-SG108E
-      192.168.11.50 LBP162  # Canon LBP
-      192.168.11.51 Ender3V3KE   # Creality Ender-3 KEv3
-      192.168.10.19 idrac-nas01  # iDRAC8 - nas01's T330 remote management (see docs/nas01.md)
+      192.168.1.2   aruba2530 aruba2530.internal  # HPE Aruba 2530-24G PoE+ (SW01)
+      192.168.1.3   sw02 sw02.internal  # TL-SG108E
+      192.168.11.50 LBP162 lbp162.internal  # Canon LBP
+      192.168.11.51 Ender3V3KE ender3v3ke.internal  # Creality Ender-3 KEv3
+      192.168.10.19 idrac-nas01 idrac-nas01.internal  # iDRAC8 - nas01's T330 remote management (see docs/nas01.md)
       # Home Assistant Green (homeassist repo): DHCP reservation in OPNsense
       # Dnsmasq Hosts. LAN name for clients without Tailscale (e.g. the work Mac).
       # .internal, not .local: macOS sends .local to mDNS and never asks Pi-hole.
