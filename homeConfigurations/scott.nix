@@ -45,6 +45,7 @@ let
             otworkstation = "tailscale ssh OTworkstation";
             ot       = "tailscale ssh OTworkstation";
             ha       = "tailscale ssh root@ha01";
+            aruba    = "ssh aruba2530";
 
             # Tailscale troubleshooting
             ts-status   = "tailscale status";

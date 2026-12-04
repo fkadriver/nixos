@@ -48,6 +48,11 @@
         # (see docs/nas01.md).
         idrac-nas01 = "ssh -tt -i ~/.ssh/idrac_nas01_rsa scott@idrac-nas01";
 
+        # Aruba 2530 switch (192.168.1.2), key-only SSH. The key and the
+        # aruba2530 host entry (user, ssh-rsa quirk, pinned host key) come from
+        # daily-driver.nix, so this works on latitude and airbook.
+        aruba = "ssh aruba2530";
+
         # Tailscale troubleshooting
         ts-status = "tailscale status";
         ts-up = "sudo tailscale up";
