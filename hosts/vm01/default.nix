@@ -40,6 +40,7 @@ let
       inputs.self.nixosModules.disk-usage-monitor
       inputs.self.nixosModules.fwupd
       inputs.self.nixosModules.shutdown-listener
+      inputs.self.nixosModules.closet-display
     ];
 
     config = {
@@ -70,6 +71,17 @@ let
       # upower with criticalPowerAction = "PowerOff" was removed 2026-12-04
       # for that reason (Scott). Cost: an unclean stop (journaled ext4,
       # docker), accepted.
+
+      # The lid stays open (the panel is the closet display), but make sure a
+      # closed lid never suspends it mid-outage (2026-12-04).
+      services.logind.settings.Login = {
+        HandleLidSwitch = "ignore";
+        HandleLidSwitchExternalPower = "ignore";
+        HandleLidSwitchDocked = "ignore";
+      };
+
+      # HA "Closet" dashboard full screen on the laptop panel (tty1).
+      services.closetDisplay.enable = true;
 
       services.shutdownListener.enable = true;
 
