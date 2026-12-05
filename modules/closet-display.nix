@@ -20,8 +20,16 @@ let
 
   launcher = pkgs.writeShellScript "closet-display" ''
     export PATH=${lib.makeBinPath [ pkgs.curl pkgs.coreutils pkgs.chromium ]}
-    while true; do
-      until curl -fsS -m 5 -o /dev/null ${lib.escapeShellArg cfg.url}; do sleep 5; done
+    # Exit when cage stops: on SIGTERM it closes the Wayland display, Chromium
+    # exits, and a plain loop would relaunch it forever, so cage never exits
+    # and every restart (e.g. a switch) hangs until systemd's stop timeout.
+    trap 'kill $(jobs -p) 2>/dev/null; exit 0' TERM HUP INT
+    alive() { [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; }
+    while alive; do
+      until curl -fsS -m 5 -o /dev/null ${lib.escapeShellArg cfg.url}; do
+        alive || exit 0
+        sleep 5 & wait $!
+      done
       chromium \
         --kiosk \
         --ozone-platform=wayland \
@@ -33,8 +41,9 @@ let
         --disable-features=Translate,MediaRouter \
         --password-store=basic \
         --check-for-update-interval=31536000 \
-        ${lib.escapeShellArg cfg.url} || true
-      sleep 5
+        ${lib.escapeShellArg cfg.url} &
+      wait $! || true
+      sleep 5 & wait $!
     done
   '';
 in
@@ -75,6 +84,8 @@ in
     systemd.defaultUnit = "graphical.target";
     systemd.services."cage-tty1".serviceConfig.Restart = lib.mkForce "always";
     systemd.services."cage-tty1".serviceConfig.RestartSec = lib.mkForce "10";
+    # Safety net: never hold up a switch for the default 90 s.
+    systemd.services."cage-tty1".serviceConfig.TimeoutStopSec = 15;
 
     fonts.packages = [ pkgs.noto-fonts pkgs.noto-fonts-color-emoji ];
   };
