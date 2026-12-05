@@ -202,6 +202,34 @@ EOF
         chown -h scott:users "$ORCA_DIR/user" 2>/dev/null || true
       fi
     fi
+
+    # Every orca-settings preset inherits from Creality's Ender-3 V3 KE
+    # system profile; if first-run setup didn't enable that printer, Orca
+    # silently hides them all (airbook, 2026-12-05). Enable it in an existing
+    # OrcaSlicer.conf (the wizard creates the file on first launch, so a fresh
+    # host is fixed at the next boot/rebuild). Skipped while Orca is running,
+    # since it rewrites the conf on exit. presets.machine is only set when the
+    # model is added, so a later printer choice is left alone.
+    CONF="$ORCA_DIR/OrcaSlicer.conf"
+    if [ -d "$REPO" ] && [ -f "$CONF" ] \
+        && ! ${pkgs.procps}/bin/pgrep -u scott -f orca-slicer >/dev/null; then
+      JQ=${pkgs.jq}/bin/jq
+      if $JQ -e '.' "$CONF" >/dev/null 2>&1 && ! $JQ -e \
+          '(.models // []) | any(.vendor == "Creality" and .model == "Creality Ender-3 V3 KE")' \
+          "$CONF" >/dev/null; then
+        if $JQ '.models = ([{model: "Creality Ender-3 V3 KE",
+                             nozzle_diameter: "0.2;0.4;0.6;0.8",
+                             vendor: "Creality"}] + (.models // []))
+                | .presets.machine = "Creality Ender-3 V3 KE 0.4 nozzle_Office"' \
+            "$CONF" > "$CONF.nixtmp"; then
+          cp "$CONF" "$CONF.bak-$(date +%Y%m%d%H%M%S)"
+          mv "$CONF.nixtmp" "$CONF"
+          chown scott:users "$CONF" "$CONF".bak-* 2>/dev/null || true
+        else
+          rm -f "$CONF.nixtmp"
+        fi
+      fi
+    fi
   '';
 in
 {
