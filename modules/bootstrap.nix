@@ -30,7 +30,8 @@ let
     echo "Joined. This host's sops age public key:"
     cat ${pubKeyFile}
     echo
-    echo "Next, on latitude:  ~/git/nixos/scripts/enroll-host.sh ${config.networking.hostName}"
+    echo "Next, on any enrolled fleet host (e.g. latitude, vm01):"
+    echo "  ~/git/nixos/scripts/enroll-host.sh ${config.networking.hostName}"
   '';
 in
 {
@@ -98,7 +99,8 @@ in
       ==========================================
       1. Log in as scott and run:   bootstrap-join
          (joins Tailscale; open the URL it prints)
-      2. Then on latitude run:      ~/git/nixos/scripts/enroll-host.sh ${host}
+      2. Then on any enrolled fleet host (latitude, vm01, ...) run:
+            ~/git/nixos/scripts/enroll-host.sh ${host}
          (adds this host's age key, then builds the full config)
     '';
   };

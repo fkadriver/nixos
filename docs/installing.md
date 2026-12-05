@@ -35,21 +35,36 @@ bootstrap-join
 
 It runs `tailscale up --ssh --advertise-tags=tag:device` and prints a login
 URL to approve on another device. The tag gives the host the same tailnet
-policy as the rest of the fleet, so latitude can SSH to it. It then prints the
+policy as the rest of the fleet, so other fleet hosts can SSH to it. It then prints the
 host's sops age public key.
 
-## Stage 3: enroll and build (on latitude)
+## Stage 3: enroll and build (from any enrolled fleet host)
 
 ```bash
 ~/git/nixos/scripts/enroll-host.sh <host>
 ```
+
+Run it from any host that's already enrolled: latitude, vm01, nas01,
+airbook, and so on. It uses `~/.config/sops/age/keys.txt` if that exists
+(latitude has one). Otherwise it reads that host's own sops key
+`/var/lib/sops-nix/key.txt` once with `sudo` (password prompt) and passes it
+to sops through `SOPS_AGE_KEY`, never writing it to disk. Every enrolled host
+is a `secrets.yaml` recipient, so any of them can add a new one. Hosts without
+`python3` (vm01, nas01, log01) re-run the script under `nix shell`. It refuses
+to run on the target host itself.
 
 It:
 1. reads the host's age key (`/var/lib/sops-nix/key.pub`) and `/etc/ssh` host key
 2. adds the age key to `.sops.yaml`, runs `sops updatekeys`, and pins the host
    key in `modules/distributed-builds.nix` (if the host is a peer)
 3. commits and pushes (asks first unless `--yes`)
-4. on the host: pulls `~/git/nixos`, rebuilds `<host>-bootstrap` so secrets
+4. if the host runs the Wazuh agent and has no `/var/ossec` yet (a fresh
+   install), removes any agent with the same name from the Wazuh manager
+   (a container on log01). Otherwise the new install's `wazuh-agent-enroll`
+   loops on "Duplicate agent name". If the host already has a Wazuh install,
+   the script never removes anything. It only warns and prints the remove
+   command when the manager shows that agent as not Active.
+5. on the host: pulls `~/git/nixos`, rebuilds `<host>-bootstrap` so secrets
    decrypt and Bitwarden delivers `id_ed25519_legacy` (needed for peer
    substitution), then rebuilds the full `<host>` config, which now fetches
    from the nas01 cache proxy and fleet peers

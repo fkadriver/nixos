@@ -189,7 +189,7 @@ sops updatekeys secrets/secrets.yaml
 ### Staged Installation (preferred)
 Install `<host>-bootstrap` from the ISO (small, fully cached base system), run
 `bootstrap-join` on the host (joins Tailscale as tag:device), then run
-`scripts/enroll-host.sh <host>` on latitude (enrolls the sops age key, pins the
+`scripts/enroll-host.sh <host>` from any enrolled fleet host (enrolls the sops age key, pins the
 SSH host key, builds the full config using the nas01 cache proxy and fleet
 peers). Full walkthrough: `docs/installing.md`. Bootstrap configs are generated
 in `flake.nix` from `bootstrapHardware` + `modules/bootstrap.nix`.
