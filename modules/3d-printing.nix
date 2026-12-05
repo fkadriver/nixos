@@ -187,6 +187,22 @@ EOF
       done
     }
   '';
+
+  orcaLinkScript = ''
+    ${userDirFn}
+    REPO="/home/scott/git/orca-settings"
+    ORCA_DIR="/home/scott/.config/OrcaSlicer"
+    if [ -d "$REPO" ]; then
+      userDir .config/OrcaSlicer
+      if [ ! -L "$ORCA_DIR/user" ]; then
+        if [ -e "$ORCA_DIR/user" ]; then
+          mv "$ORCA_DIR/user" "$ORCA_DIR/user.bak-$(date +%Y%m%d%H%M%S)"
+        fi
+        ln -sfn "$REPO" "$ORCA_DIR/user"
+        chown -h scott:users "$ORCA_DIR/user" 2>/dev/null || true
+      fi
+    fi
+  '';
 in
 {
   options.my.printing = {
@@ -257,23 +273,23 @@ in
       '';
     };
 
-    # Symlink orca-settings repo as OrcaSlicer user config (runs after each rebuild).
-    # No-op if the repo hasn't been cloned yet.
+    # Symlink orca-settings repo as OrcaSlicer user config. Runs at activation
+    # and again after git-repos.service: on a fresh host the repo is cloned by
+    # that service *after* activation, so the activation pass alone no-ops and
+    # OrcaSlicer then creates its own empty user/ dir (airbook, 2026-12).
+    # A pre-existing real user/ dir is moved aside, not deleted.
     system.activationScripts.orcaSettings = {
       deps = [ "users" ];
-      text = ''
-        ${userDirFn}
-        REPO="/home/scott/git/orca-settings"
-        ORCA_DIR="/home/scott/.config/OrcaSlicer"
-        if [ -d "$REPO" ]; then
-          userDir .config/OrcaSlicer
-          if [ ! -L "$ORCA_DIR/user" ]; then
-            rm -rf "$ORCA_DIR/user"
-            ln -sfn "$REPO" "$ORCA_DIR/user"
-            chown -h scott:users "$ORCA_DIR/user" 2>/dev/null || true
-          fi
-        fi
-      '';
+      text = orcaLinkScript;
+    };
+
+    systemd.services.orca-settings-link = {
+      description = "Link orca-settings repo into OrcaSlicer config";
+      after = [ "git-repos.service" ];
+      wantedBy = [ "multi-user.target" ];
+      path = [ pkgs.coreutils ];
+      serviceConfig.Type = "oneshot";
+      script = orcaLinkScript;
     };
 
     services.avahi = {
