@@ -11,6 +11,49 @@ no SSH keys, so it can't reach the nas01 cache proxy or fetch fleet-built
 packages from peers. The airbook's first install (2026-11-21) died exactly
 there. The bootstrap stage is ~4 GB, all from cache.nixos.org.
 
+## Unattended install (recommended)
+
+`scripts/prepare-host.sh` does the enrollment *before* the install, so nothing
+afterwards needs a login, `bootstrap-join` or a second machine:
+
+```bash
+# on any enrolled fleet host, with the ISO already on the stick
+scripts/prepare-installer-usb.sh result/iso/nixos-*.iso /dev/sdX   # if not done yet
+scripts/prepare-host.sh airbook --disk nvme0n1 --usb /dev/sdX
+```
+
+It generates the host's sops age key and SSH host key in tmpfs, writes them
+and the target disk into the last 4 MiB of the stick (the hybrid ISO leaves
+no room for a partition), records the public halves (`.sops.yaml` +
+`sops updatekeys`, the `distributed-builds.nix` pin), commits and pushes,
+and removes a same-named agent from the Wazuh manager. Writing the stick
+needs `sudo`.
+
+Then boot the host from the stick:
+1. The installer finds the seed, shows the host and disk and installs
+   `<host>-bootstrap` after a 30 s countdown (any key aborts). The keys go into
+   place before `nixos-install`, so secrets decrypt from the first activation.
+   It then zeroes the seed on the stick and reboots.
+2. On first boot `bootstrap-autobuild` waits for Bitwarden's Tailscale auth key
+   and joins the tailnet with it, waits for the SSH keys, pulls `~/git/nixos`,
+   switches to the full `<host>` config and reboots into it. It prints to the
+   console; `journalctl -fu bootstrap-autobuild` shows the same. If Tailscale
+   isn't up after 5 minutes (e.g. the auth key in Bitwarden expired), it says so.
+   Run `bootstrap-join` as scott and the build carries on.
+
+Before reinstalling an existing host, delete its old node in the Tailscale
+admin console, or the new install comes up as `<host>-1` (`prepare-host.sh`
+warns about this). Other hosts trust the new SSH host key after their next
+rebuild (`nix-sync --apply`). Hosts with `sopsIdentity` keep their Syncthing
+device ID across the reinstall.
+
+The private keys exist only on the stick until the installer wipes them. If
+an install is abandoned, re-run `prepare-host.sh` (fresh keys) or zero the
+stick.
+
+The manual stages below still work, e.g. without a fleet host to run
+`prepare-host.sh` from.
+
 ## Stage 1: install `<host>-bootstrap` from the ISO
 
 1. Build and write the ISO (see CLAUDE.md), boot the host from it.

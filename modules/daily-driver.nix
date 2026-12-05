@@ -35,6 +35,7 @@ in
 {
   imports = [
     inputs.self.nixosModules.games
+    inputs.self.nixosModules.claude-token
     inputs.self.nixosModules."3d-printing"
     inputs.self.nixosModules.font
     inputs.self.nixosModules.printing

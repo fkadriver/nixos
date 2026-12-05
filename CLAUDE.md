@@ -186,7 +186,15 @@ sops updatekeys secrets/secrets.yaml
 
 ## Disko and Installation
 
-### Staged Installation (preferred)
+### Unattended Installation (preferred)
+`scripts/prepare-host.sh <host> --disk <dev> --usb /dev/sdX` (from any enrolled
+host, ISO already on the stick) pre-generates the host's sops and SSH host
+keys, commits the public halves and writes the private ones to the end of the
+stick. Booting the stick installs `<host>-bootstrap` unattended, and
+`bootstrap-autobuild` then builds the full config on first boot. See
+`docs/installing.md`.
+
+### Staged Installation (manual)
 Install `<host>-bootstrap` from the ISO (small, fully cached base system), run
 `bootstrap-join` on the host (joins Tailscale as tag:device), then run
 `scripts/enroll-host.sh <host>` from any enrolled fleet host (enrolls the sops age key, pins the

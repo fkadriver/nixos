@@ -110,30 +110,7 @@ echo "  host key: $HOST_KEY"
 
 # --- 2. update .sops.yaml + secrets, pin host key -----------------------------
 say "Updating .sops.yaml and distributed-builds.nix"
-python3 - "$HOST" "$AGE_PUB" "$HOST_KEY" <<'EOF'
-import re, sys
-host, age, hostkey = sys.argv[1:]
-p = '.sops.yaml'; s = open(p).read()
-anchor = re.compile(rf'^(\s*- &{re.escape(host)} )age1\S+', re.M)
-if anchor.search(s):
-    s = anchor.sub(rf'\g<1>{age}', s, count=1)
-else:
-    s = s.replace('\ncreation_rules:', f'\n  # {host} (enrolled by scripts/enroll-host.sh)\n  - &{host} {age}\n\ncreation_rules:', 1)
-    # add the alias to the age list of the secrets.yaml rule (after its last alias)
-    m = list(re.finditer(r'^([ \t]*)- \*\S+[ \t]*$', s, re.M))
-    if not m: sys.exit('could not find creation_rules age list in .sops.yaml')
-    last = m[-1]
-    s = s[:last.end()] + f'\n{last.group(1)}- *{host}' + s[last.end():]
-open(p, 'w').write(s)
-
-p = 'modules/distributed-builds.nix'; s = open(p).read()
-key = re.compile(rf'^(\s*{re.escape(host)}\s*=\s*")ssh-ed25519 [A-Za-z0-9+/=]+(";)', re.M)
-if key.search(s):
-    s = key.sub(rf'\g<1>{hostkey}\g<2>', s, count=1)
-    open(p, 'w').write(s)
-else:
-    print(f'NOTE: {host} is not a distributed-builds peer; host key not pinned', file=sys.stderr)
-EOF
+python3 scripts/lib/enroll-keys.py "$HOST" "$AGE_PUB" "$HOST_KEY"
 sops updatekeys -y secrets/secrets.yaml >/dev/null
 
 if [[ -z "$(git status --porcelain)" ]]; then

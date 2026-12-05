@@ -7,10 +7,9 @@
 # abort any partition table modifications. A raw disk image format (not ISO)
 # would be required for a proper multi-partition installer USB.
 #
-# To transfer an AGE key after installing a new host, use SSH instead:
-#   ssh scott@<hostname> 'sudo age-keygen -y /var/lib/sops-nix/key.txt'
-#   # paste output into .sops.yaml, then:
-#   sops updatekeys secrets/secrets.yaml
+# For an unattended install, seed the stick afterwards with
+# scripts/prepare-host.sh, which writes the host's pre-generated keys past
+# the end of the ISO instead (docs/installing.md).
 #
 # Usage: sudo ./scripts/prepare-installer-usb.sh <iso-path> <usb-device>
 # Example: sudo ./scripts/prepare-installer-usb.sh result/iso/nixos-*.iso /dev/sdb
@@ -18,7 +17,7 @@
 set -euo pipefail
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-    sed -n '2,16p' "$0" | sed 's/^# \?//'
+    sed -n '2,15p' "$0" | sed 's/^# \?//'
     exit 0
 fi
 
@@ -58,7 +57,5 @@ echo ""
 echo "=== Done! ==="
 echo "USB drive ready: $DEVICE"
 echo ""
-echo "After installing and first-booting a new NixOS host, get the AGE key via SSH:"
-echo "  ssh scott@<hostname> 'sudo age-keygen -y /var/lib/sops-nix/key.txt'"
-echo "  # Add the output to .sops.yaml, then:"
-echo "  sops updatekeys secrets/secrets.yaml"
+echo "For an unattended install, seed it for a host next:"
+echo "  scripts/prepare-host.sh <host> --disk <dev> --usb $DEVICE"

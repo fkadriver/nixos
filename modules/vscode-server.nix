@@ -3,6 +3,7 @@
 {
   imports = [
     inputs.vscode-server.nixosModules.default
+    inputs.self.nixosModules.claude-token
   ];
 
   config = {

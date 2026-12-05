@@ -13,6 +13,7 @@ let
   };
 in {
   imports = [
+    inputs.self.nixosModules.claude-token
   ];
 
   config = {

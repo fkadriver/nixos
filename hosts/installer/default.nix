@@ -92,6 +92,40 @@ inputs.nixpkgs.lib.nixosSystem {
 
           echo "=== NixOS Automated Installer ==="
           echo ""
+
+          # Unattended install: scripts/prepare-host.sh left a host seed (keys
+          # + target disk) at the end of this stick.
+          . /etc/nixos-install-seed.sh
+          SEEDED=false
+          if seed_load; then
+            SEEDED=true
+            GIT_REPO="$FLAKE"
+            CONFIG="$HOST-bootstrap"
+            DEVICE="/dev/$DISK"
+            echo "Host seed found for $HOST (from scripts/prepare-host.sh)."
+            if [ ! -b "$DEVICE" ] || [ "$DEVICE" = "$SEED_DISK" ]; then
+              echo "ERROR: target disk $DEVICE is missing or is the installer stick."
+              lsblk -d -o NAME,SIZE,MODEL,TRAN
+              exit 1
+            fi
+            echo ""
+            echo "  Configuration: $CONFIG from $GIT_REPO"
+            echo "  Target disk:   $DEVICE ($(lsblk -dno SIZE,MODEL "$DEVICE" | xargs))"
+            echo ""
+            echo "ALL DATA on $DEVICE will be erased. Installing in 30 seconds;"
+            if read -r -t 30 -n 1 -p "press any key to abort... " _; then
+              echo ""; echo "Aborted. Run /etc/nixos-install-helper.sh to start over."
+              exit 0
+            fi
+            echo ""
+            echo "Waiting for network..."
+            for _ in $(seq 1 60); do
+              curl -fsS -o /dev/null --max-time 5 https://github.com && break
+              sleep 2
+            done
+          fi
+
+          if ! $SEEDED; then
           read -p "Run hardware burn-in first? Recommended for new/used hardware (yes/no): " burnin
           if [ "$burnin" = "yes" ]; then
             read -p "Burn-in duration in minutes (default 240 = 4h): " duration
@@ -127,7 +161,7 @@ inputs.nixpkgs.lib.nixosSystem {
           echo ""
           echo "Available configurations:"
           echo "  (<host>-bootstrap = staged install, recommended: small base system,"
-          echo "   then bootstrap-join on the host and scripts/enroll-host.sh on latitude)"
+          echo "   then bootstrap-join on the host and scripts/enroll-host.sh from a fleet host)"
           i=1
           declare -a config_array
           while IFS= read -r config; do
@@ -165,6 +199,7 @@ inputs.nixpkgs.lib.nixosSystem {
             echo "Installation cancelled"
             exit 0
           fi
+          fi  # end of the interactive (unseeded) prompts
 
           echo ""
           echo "Partitioning disk with disko..."
@@ -182,6 +217,11 @@ inputs.nixpkgs.lib.nixosSystem {
             --argstr config "$CONFIG" \
             --argstr device "$DEVICE" \
             /etc/disko-device-override.nix
+
+          if $SEEDED; then
+            echo "Installing $HOST's pre-generated sops and SSH host keys..."
+            seed_install_keys
+          fi
 
           echo ""
           echo "Installing NixOS..."
@@ -213,6 +253,13 @@ inputs.nixpkgs.lib.nixosSystem {
 
           echo ""
           echo "Installation complete!"
+          if $SEEDED; then
+            seed_wipe
+            echo "Rebooting in 10 seconds; remove the stick. On first boot $HOST joins"
+            echo "Tailscale and builds its full config by itself (bootstrap-autobuild)."
+            sleep 10
+            reboot
+          fi
           echo "You can now reboot into your new system."
           read -p "Reboot now? (yes/no): " reboot
 
@@ -222,6 +269,9 @@ inputs.nixpkgs.lib.nixosSystem {
         '';
         mode = "0755";
       };
+
+      # Host-seed reader for unattended installs (scripts/prepare-host.sh)
+      environment.etc."nixos-install-seed.sh".source = ./seed.sh;
 
       # Disk-layout wrapper used by the helper's disko step (see comment there)
       environment.etc."disko-device-override.nix".source = ./disko-device-override.nix;
@@ -255,9 +305,9 @@ inputs.nixpkgs.lib.nixosSystem {
         The installer will dynamically discover available configurations from your flake.
         WiFi: Pre-configured for JEN_ACRES network
 
-        After first boot of a new host, get the AGE key via SSH:
-          ssh scott@<hostname> 'sudo age-keygen -y /var/lib/sops-nix/key.txt'
-          Then add to .sops.yaml and run: sops updatekeys secrets/secrets.yaml
+        Unattended: a stick seeded by scripts/prepare-host.sh installs its
+        host after a 30 s countdown, with keys pre-enrolled; the host then
+        builds its full config on first boot.
 
       '';
 

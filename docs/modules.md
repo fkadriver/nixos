@@ -53,7 +53,8 @@ This document provides a high-level overview of all available modules in this re
 
 | Module | Description |
 |--------|-------------|
-| `bootstrap.nix` | Stage-1 base system for staged installs (`<host>-bootstrap` in `flake.nix`): common, Tailscale, sops-nix + Bitwarden, distributed-builds, sshd on loopback, `bootstrap-join`. See `docs/installing.md` |
+| `bootstrap.nix` | Stage-1 base system for staged installs (`<host>-bootstrap` in `flake.nix`): common, Tailscale, sops-nix + Bitwarden, distributed-builds, sshd on loopback, `bootstrap-join`, and `bootstrap-autobuild` (on a host installed from a `scripts/prepare-host.sh` stick: joins Tailscale, builds and switches to the full config, reboots). See `docs/installing.md` |
+| `claude-token.nix` | Exports `CLAUDE_CODE_OAUTH_TOKEN` for scott from sops `claude/oauth_token` (a `claude setup-token` token, stored with `scripts/set-claude-token.sh`), so no host needs its own Claude Code login. Enables itself once that key exists in `secrets.yaml`. Imported by `daily-driver.nix`, `vscode-server.nix`, `laptop-minimal.nix` |
 | `borg-backup.nix` | Encrypted Borg backups to remote servers via SSH |
 | `git-repos.nix` | `services.gitRepos.repos`: clones a host's initial fkadriver repos (with submodules) into `~/git` over SSH. Clone-only: it never pulls or resets an existing checkout, but it switches an HTTPS github.com origin (the installer's `~/git/nixos`) to SSH once the key is present. Runs at boot and on switch; `systemctl start git-repos` reruns it. `git-sync` keeps the clones current. Used by latitude and airbook |
 | `syncthing.nix` | Basic Syncthing file sync service |
