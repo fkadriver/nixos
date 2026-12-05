@@ -136,7 +136,10 @@ remote "set -e; [ -d ~/git/nixos/.git ] || git clone -q https://github.com/fkadr
     cd ~/git/nixos && git fetch -q origin && git checkout -q main && git merge -q --ff-only origin/main && git log --oneline -1"
 
 say "Pass 1: ${HOST}-bootstrap (secrets now decrypt; Bitwarden delivers SSH keys)"
-remote_tty "cd ~/git/nixos && sudo nixos-rebuild switch --flake .#${HOST}-bootstrap" \
+# The installed bootstrap's nix.conf already points secret-key-files at the
+# sops signing key, which can't exist until this pass decrypts it, so every
+# local build would fail opening it. Skip signing for this one pass.
+remote_tty "cd ~/git/nixos && sudo nixos-rebuild switch --flake .#${HOST}-bootstrap --option secret-key-files ''" \
     || warn "bootstrap rebuild reported errors; checking whether the keys arrived anyway"
 for _ in $(seq 1 30); do
     remote "test -s ~/.ssh/id_ed25519_legacy" 2>/dev/null && break
