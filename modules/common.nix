@@ -282,7 +282,7 @@ in {
             loaded_msg = "loaded";
             unloaded_msg = "unloaded";
           };
-          "custom.tailscale" = {
+          custom.tailscale = {
             command = "tailscale status >/dev/null 2>&1 && echo '✓' || echo '✗'";
             when = "command -v tailscale >/dev/null 2>&1";
             format = "[TS:$output](bold green) ";
