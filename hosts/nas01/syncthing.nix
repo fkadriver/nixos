@@ -2,6 +2,7 @@
   services.syncthing-declarative = {
     enable = true;
     deviceName = "nas01";
+    sopsIdentity = true;  # cert/key from sops; reinstalls keep the device ID
 
     guiUser = "syncthing";
     guiPasswordFile = "/run/bitwarden-secrets/syncthing_gui_password";

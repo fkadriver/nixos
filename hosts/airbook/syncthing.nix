@@ -2,11 +2,10 @@
   services.syncthing-declarative = {
     enable = true;
     # Reuses the "airbook-darwin" device name so latitude/nas01 folder lists
-    # need no changes; only one OS runs on this hardware at a time. The macOS
-    # certs couldn't be recovered (FileVault), so the NixOS install has its
-    # own ID — deviceIds.airbook-darwin in modules/syncthing-declarative.nix
-    # was updated to it. Reinstalling either OS means updating that ID again.
+    # need no changes. The identity (cert/key) lives in sops, so reinstalls
+    # keep the device ID pinned in modules/syncthing-declarative.nix.
     deviceName = "airbook-darwin";
+    sopsIdentity = true;
 
     folders = {
       Documents = {

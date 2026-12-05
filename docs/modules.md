@@ -57,7 +57,7 @@ This document provides a high-level overview of all available modules in this re
 | `borg-backup.nix` | Encrypted Borg backups to remote servers via SSH |
 | `git-repos.nix` | `services.gitRepos.repos`: clones a host's initial fkadriver repos (with submodules) into `~/git` over SSH. Clone-only: it never pulls or resets an existing checkout, but it switches an HTTPS github.com origin (the installer's `~/git/nixos`) to SSH once the key is present. Runs at boot and on switch; `systemctl start git-repos` reruns it. `git-sync` keeps the clones current. Used by latitude and airbook |
 | `syncthing.nix` | Basic Syncthing file sync service |
-| `syncthing-declarative.nix` | Declarative Syncthing with predefined folders/devices |
+| `syncthing-declarative.nix` | Declarative Syncthing with predefined folders/devices; `sopsIdentity = true` installs the device cert/key from sops (`syncthing/identity/<deviceName>`) so reinstalls keep the device ID |
 
 ## Hardware & Peripherals
 

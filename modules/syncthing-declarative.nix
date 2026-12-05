@@ -9,9 +9,9 @@ let
   # Device IDs - these are public identifiers, not secrets
   deviceIds = {
     latitude      = "B4FAPKC-JTGMKTY-SE223WL-W2Y3VTT-JHU65E4-X3FUZ2C-4N62X4T-IRI75QZ";
-    # Name kept from macOS days; now the NixOS airbook (fresh certs at the
-    # 2026-11-21 install — the macOS ID was MIWPTKO-AAFMDLU-...-XYBLYQB).
-    airbook-darwin = "ADVWXJD-FMYKEJK-GF5AKD3-2MZBW5J-PVBR7SQ-3OZQEB5-6XZE54M-5E3LEQX";
+    # Name kept from macOS days; now the NixOS airbook. Its cert/key are in
+    # sops since the 2026-12-05 reinstall, so reinstalls keep this ID.
+    airbook-darwin = "QGJE5EG-ZRY2EW3-IXWQ7TS-SGEMMXM-36B5ND5-RPOQB4A-6LW4BER-ZIRCBQR";
     nas01         = "A7GW6G2-42PAFDM-FULINO3-7DVGMM4-BQY726K-R5BSAV5-MMRGY4I-IYQO7AQ"; # updated 2026-08-22: T330 migration, fresh install regenerated syncthing certs
     iphone        = "SDE4XUA-P5E6GZF-EMPGWPV-POTQWCO-2VJKNC3-T2CQMJ4-4OJQTEU-SSUNDA4";
   };
@@ -31,6 +31,17 @@ in
     deviceName = mkOption {
       type = types.str;
       description = "Name of this device (e.g., 'latitude', 'airbook', 'server')";
+    };
+
+    sopsIdentity = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Install this device's Syncthing cert.pem/key.pem from sops
+        (syncthing/identity/<deviceName>/{cert,key} in secrets/secrets.yaml)
+        so a reinstall keeps the same device ID instead of generating a new
+        one that every peer rejects. Store the identity before enabling it.
+      '';
     };
 
     # Devices that this host acts as introducer for
@@ -131,9 +142,16 @@ in
         message = "services.syncthing-declarative.guiUser must be set when guiPasswordFile is set";
       }
     ];
+    sops.secrets = mkIf cfg.sopsIdentity (genAttrs
+      [ "syncthing/identity/${cfg.deviceName}/cert" "syncthing/identity/${cfg.deviceName}/key" ]
+      (_: { owner = "scott"; mode = "0400"; }));
+
     # Basic Syncthing service
     services.syncthing = {
       enable = true;
+      # syncthing-init copies these into configDir before Syncthing starts.
+      cert = mkIf cfg.sopsIdentity config.sops.secrets."syncthing/identity/${cfg.deviceName}/cert".path;
+      key  = mkIf cfg.sopsIdentity config.sops.secrets."syncthing/identity/${cfg.deviceName}/key".path;
       # Standalone daemon, no system coupling — fine on the better-cached
       # nixos-unstable input.
       package = inputs.nixpkgs-nixos.legacyPackages.${pkgs.stdenv.hostPlatform.system}.syncthing;

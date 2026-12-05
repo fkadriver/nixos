@@ -2,6 +2,7 @@
   services.syncthing-declarative = {
     enable = true;
     deviceName = "latitude";
+    sopsIdentity = true;  # cert/key from sops; reinstalls keep the device ID
 
     folders = {
       Documents = {
