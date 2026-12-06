@@ -476,12 +476,15 @@
           # to the corresponding gateway so Pi-hole resolves local hostnames.
           # Dnsmasq listens on port 5353 (port 53 is taken by Unbound on OPNsense).
           # Append #5353 so Pi-hole sends PTR queries to the right port.
+          # A 4th field also forwards that domain's forward lookups (DHCP client
+          # names), e.g. roomba.iot.internal. VLAN 21's DHCP domain was renamed
+          # iot.lan -> iot.internal in OPNsense on 2026-12-06.
           revServers = [
             "true,192.168.1.0/24,192.168.1.1#5353"
             "true,192.168.10.0/24,192.168.10.1#5353"
             "true,192.168.11.0/24,192.168.11.1#5353"
             "true,192.168.20.0/24,192.168.20.1#5353"
-            "true,192.168.21.0/24,192.168.21.1#5353"
+            "true,192.168.21.0/24,192.168.21.1#5353,iot.internal"
             "true,192.168.30.0/24,192.168.30.1#5353"
           ];
           specialDomains = {
