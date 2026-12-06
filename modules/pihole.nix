@@ -388,9 +388,9 @@
       # Home Assistant Green (homeassist repo): DHCP reservation in OPNsense
       # Dnsmasq Hosts. LAN name for clients without Tailscale (e.g. the work Mac).
       # .internal, not .local: macOS sends .local to mDNS and never asks Pi-hole.
-      # Host renamed ha01 on 2026-12-04; homeassistant.internal kept for existing
-      # clients (closet display, work Mac).
-      192.168.21.21 ha01 ha01.internal homeassistant.internal
+      # Host renamed ha01 on 2026-12-04; homeassistant.internal dropped 2026-12-06
+      # once the closet display moved to ha01.internal (the work Mac uses the IP).
+      192.168.21.21 ha01 ha01.internal
       # Cync LAN names, duplicated from misc.dnsmasq_lines below: pihole02 is
       # HOSTS_ONLY in deploy-piholes.sh, so only /etc/hosts reaches it.
       192.168.21.21 cm.gelighting.com cm-sec.gelighting.com cm-ge.xlink.cn

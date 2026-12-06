@@ -6,7 +6,7 @@
 # screen through a trusted_networks auth provider limited to vm01's LAN IP
 # (192.168.10.21) and one non-admin HA user, "Closet display"
 # (homeassist repo: config/configuration.yaml, docs/HOME_ASSISTANT.md). The
-# browser reaches HA directly on the LAN (homeassistant.internal ->
+# browser reaches HA directly on the LAN (ha01.internal ->
 # 192.168.21.21, routed by OPNsense), not over Tailscale, so HA sees vm01's
 # own LAN address.
 #
@@ -52,7 +52,7 @@ in
     enable = lib.mkEnableOption "Home Assistant dashboard kiosk on tty1";
     url = lib.mkOption {
       type = lib.types.str;
-      default = "http://homeassistant.internal/dashboard-closet/0";
+      default = "http://ha01.internal/dashboard-closet/0";
       description = "Page the kiosk shows.";
     };
     user = lib.mkOption {
