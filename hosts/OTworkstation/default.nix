@@ -109,7 +109,11 @@ let
         resolveLocalQueries = false;  # leave the host's resolv.conf alone
         settings = {
           interface = "eno1";
-          bind-interfaces = true;
+          # bind-dynamic, not bind-interfaces: eno1 has no address while the
+          # lab cable is unplugged, and bind-interfaces then fails at start
+          # ("unknown interface eno1"). bind-dynamic starts anyway and binds
+          # eno1 when it comes up.
+          bind-dynamic = true;
           dhcp-range = "192.168.0.100,192.168.0.150,12h";
           dhcp-option = [
             "option:router,192.168.0.2"
