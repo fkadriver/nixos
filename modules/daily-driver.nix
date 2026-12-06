@@ -241,9 +241,9 @@ in
     '';
 
     programs.firefox.enable = true;
-    # Thunderbird accounts/settings are not declared in Nix: the profile is set
-    # up once and copied between daily drivers with `tb-push` (below), or
-    # restored from borg on a rebuilt host.
+    # Firefox and Thunderbird settings are not declared in Nix: each profile
+    # is set up once and copied between daily drivers with `profile-push`
+    # (below), or restored from borg on a rebuilt host.
     programs.thunderbird.enable = true;
 
     services.wazuh-agent = {
@@ -348,10 +348,13 @@ PYEOF
       muse-code  # Meta's terminal coding agent (`muse`; unfree, allowed in common.nix)
       herdr  # terminal workspace manager for AI coding agents; see the -h aliases
 
-      # tb-push: copy ~/.thunderbird from one daily driver to the others over
-      # Tailscale SSH, refusing while Thunderbird runs on any of them
-      # (source: scripts/tb-push.sh).
-      (writeShellScriptBin "tb-push" (builtins.readFile ../scripts/tb-push.sh))
+      # profile-push <thunderbird|firefox|mtga>: copy that app's profile (for
+      # mtga: Heroic's config plus the game and its Wine prefix) from one
+      # daily driver to the others over Tailscale SSH, refusing while the app
+      # runs on any of them (source: scripts/profile-push.sh). tb-push is the
+      # old name for the Thunderbird case.
+      (writeShellScriptBin "profile-push" (builtins.readFile ../scripts/profile-push.sh))
+      (writeShellScriptBin "tb-push" ''exec profile-push thunderbird "$@"'')
       # Claude desktop app is macOS/Windows only — no official Linux build or
       # nixpkgs package.
 
