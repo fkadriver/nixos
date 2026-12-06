@@ -9,7 +9,8 @@
 #                extensions, settings)
 #   mtga         Heroic's ~/.config/heroic (Epic login, Proton builds, game
 #                settings) and ~/Games/Heroic (the MTGA install and its Wine
-#                prefix, ~16 GB). Hosts in WINED3D_HOSTS get
+#                prefix, ~16 GB), plus any before/after launch scripts the
+#                game settings point to. Hosts in WINED3D_HOSTS get
 #                PROTON_USE_WINED3D=1 added to MTGA's settings afterwards.
 #
 # Nix only installs these apps (daily-driver.nix); their setup lives in the
@@ -276,6 +277,26 @@ for dest in "${DESTS[@]}"; do
             run_on "$SRC" "rsync $(printf '%q ' "${rsync_args[@]}") ~/$(printf '%q' "$d")/ $(printf '%q' "${dest}:$d/")" || ok=0
         fi
     done
+
+    # Heroic's per-game before/after launch scripts can live anywhere (latitude's
+    # MTGA ones take Tailscale down/up from ~/Games/magic-the-gathering-arena);
+    # Heroic stops at launch if one is missing, so copy them too.
+    if (( ok )) && [[ "$APP" == mtga ]]; then
+        scripts=$(run_on "$SRC" 'cat ~/.config/heroic/GamesConfig/*.json 2>/dev/null \
+            | grep -oE "\"(before|after)LaunchScriptPath\": *\"[^\"]+\"" | cut -d\" -f4 | sort -u')
+        while IFS= read -r f; do
+            [[ -n "$f" && "$f" == "$HOME"/* ]] || continue
+            rel="${f#"$HOME"/}"
+            echo "  ~/$rel (launch script)"
+            if [[ "$SRC" == "$CURRENT_HOST" ]]; then
+                rsync -a --mkpath -e "tailscale ssh" "$f" "${dest}:$rel" || ok=0
+            elif [[ "$dest" == "$CURRENT_HOST" ]]; then
+                rsync -a --mkpath -e "tailscale ssh" "${SRC}:$rel" "$f" || ok=0
+            else
+                run_on "$SRC" "rsync -a --mkpath -e 'tailscale ssh' $(printf '%q %q' "$f" "${dest}:$rel")" || ok=0
+            fi
+        done <<<"$scripts"
+    fi
 
     if (( ok )) && [[ "$APP" == mtga && " ${WINED3D_HOSTS[*]} " == *" $dest "* ]]; then
         if add_wined3d "$dest"; then
