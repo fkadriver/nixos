@@ -25,6 +25,62 @@ let
   # prepare-host.sh seed; removed once the full config is switched to.
   autobuildMarker = "/var/lib/bootstrap/autobuild";
 
+  # Tailscale OAuth client (scopes devices:core + auth_keys, tag:device).
+  # Bitwarden login item "Nixos Tailscale Auth": username = client ID,
+  # password = client secret. Fetched only by this bootstrap config, used
+  # once by tailscaleJoin below and then deleted from /run; the full config
+  # never references it.
+  oauthItemId = "f50b546e-d55b-4dee-a36b-b519013279d6";
+  oauthIdFile = "/run/bitwarden-secrets/tailscale_oauth_id";
+  oauthSecretFile = "/run/bitwarden-secrets/tailscale_oauth_secret";
+
+  # Replace any stale node with this host's name, then join with a
+  # single-use key minted for this boot. Exit codes: 0 joined, 1 failed
+  # (retry), 2 refused (an online node already uses the name).
+  tailscaleJoin = pkgs.writeShellScript "bootstrap-tailscale-join" ''
+    set -euo pipefail
+    PATH=${lib.makeBinPath [ pkgs.curl pkgs.jq pkgs.coreutils config.services.tailscale.package ]}
+    api=https://api.tailscale.com/api/v2
+    log() { echo "[tailscale-join] $*"; }
+
+    token=$(curl -fsS --max-time 30 \
+      --data-urlencode "client_id@${oauthIdFile}" \
+      --data-urlencode "client_secret@${oauthSecretFile}" \
+      "$api/oauth/token" | jq -r '.access_token // empty')
+    [ -n "$token" ] || { log "OAuth token request failed"; exit 1; }
+    auth=(-H "Authorization: Bearer $token")
+
+    # Same OS hostname (covers renamed copies like ${host}-1 too).
+    devices=$(curl -fsS --max-time 30 "''${auth[@]}" "$api/tailnet/-/devices?fields=all")
+    matches=$(jq -c --arg h "${lib.toLower host}" \
+      '[.devices[] | select(((.hostname // "") | ascii_downcase) == $h)]' <<<"$devices")
+    if jq -e 'any(.[]; .connectedToControl == true)' <<<"$matches" >/dev/null; then
+      log "An ONLINE node already uses the name ${host}:"
+      jq -r '.[] | select(.connectedToControl) | "  \(.name) (\(.addresses[0]))"' <<<"$matches"
+      log "Refusing to delete a live machine. Remove it in the admin console (or shut it down)."
+      exit 2
+    fi
+    for row in $(jq -r '.[] | "\(.nodeId // .id)|\(.name)|\((.tags // []) | index("tag:device") != null)"' <<<"$matches"); do
+      IFS='|' read -r id name tagged <<<"$row"
+      if [ "$tagged" != true ]; then
+        log "Skipping $name: not tag:device, so not one of ours to delete"
+        continue
+      fi
+      log "Deleting stale offline node $name ($id)"
+      curl -fsS --max-time 30 -X DELETE "''${auth[@]}" "$api/device/$id" >/dev/null
+    done
+
+    keyfile=$(mktemp -p /run)
+    trap 'rm -f "$keyfile"' EXIT
+    curl -fsS --max-time 30 "''${auth[@]}" -H 'Content-Type: application/json' \
+      -d '{"capabilities":{"devices":{"create":{"reusable":false,"ephemeral":false,"preauthorized":true,"tags":["tag:device"]}}},"expirySeconds":3600,"description":"bootstrap ${host}"}' \
+      "$api/tailnet/-/keys" | jq -r '.key // empty' > "$keyfile"
+    [ -s "$keyfile" ] || { log "Could not create an auth key (check the OAuth client's scopes/tags)"; exit 1; }
+    tailscale up --auth-key="file:$keyfile" --ssh --accept-routes \
+      --advertise-tags=tag:device --hostname=${host}
+    log "Joined with a single-use key"
+  '';
+
   bootstrapJoin = pkgs.writeShellScriptBin "bootstrap-join" ''
     set -euo pipefail
     echo "=== Joining the tailnet as ${host} (tag:device) ==="
@@ -105,11 +161,28 @@ in
 
     environment.systemPackages = [ bootstrapJoin pkgs.age pkgs.git ];
 
-    # Seeded (unattended) install: on first boot, wait for Tailscale (joined
-    # by tailscaled-autoconnect with the Bitwarden auth key, which decrypts
-    # because the installer pre-placed the age key) and for Bitwarden's SSH
-    # keys, then build and switch to the full config and reboot into it.
-    # Output also goes to the console so the screen shows progress.
+    services.bitwarden.secrets = {
+      tailscale_oauth_id = { name = "tailscale_oauth_id"; itemId = oauthItemId; field = "username"; };
+      tailscale_oauth_secret = { name = "tailscale_oauth_secret"; itemId = oauthItemId; field = "password"; };
+    };
+    # Only a seeded first boot (bootstrap-autobuild) may use the OAuth
+    # client. Anywhere else (e.g. enroll-host.sh's bootstrap rebuild) drop
+    # it as soon as the sync writes it.
+    systemd.services.bitwarden-secrets-sync.serviceConfig.ExecStartPost = [
+      "${pkgs.bash}/bin/bash -c '[ -e ${autobuildMarker} ] || rm -f ${oauthIdFile} ${oauthSecretFile}'"
+    ];
+    # Don't let tailscaled-autoconnect join with the fleet's reusable key
+    # before bootstrap-autobuild has removed a stale node of the same name
+    # (that join comes up as <host>-1).
+    services.tailscale.authKeyFile = lib.mkForce null;
+
+    # Seeded (unattended) install: on first boot, join Tailscale with the
+    # OAuth client from Bitwarden (it decrypts because the installer
+    # pre-placed the age key), replacing any stale node with this name, wait
+    # for Bitwarden's SSH keys, then build and switch to the full config and
+    # reboot into it. Output also goes to the console so the screen shows
+    # progress; rsyslog ships the journal to the fleet collector once the
+    # host is on the tailnet.
     systemd.services.bootstrap-autobuild = {
       description = "Build and switch to the full ${host} config (seeded install)";
       wantedBy = [ "multi-user.target" ];
@@ -135,24 +208,33 @@ in
       };
       script = ''
         log() { echo "[bootstrap-autobuild] $*"; }
-        log "Seeded install of ${host}: waiting for Tailscale"
+        log "Seeded install of ${host}: joining Tailscale"
         n=0
-        key=/run/bitwarden-secrets/tailscale_auth_key
+        legacy_key=/run/bitwarden-secrets/tailscale_auth_key
         until tailscale status --peers=false >/dev/null 2>&1; do
-          # tailscaled-autoconnect isn't ordered after bitwarden-secrets-sync,
-          # so on first boot it usually runs before the key file exists and
-          # gives up. Join with the key ourselves once it's there.
-          if [ -s "$key" ]; then
-            tailscale up --auth-key="file:$key" --ssh --accept-routes --hostname=${host} \
-              || log "tailscale up with the Bitwarden auth key failed; retrying"
+          rc=1
+          if [ -s ${oauthIdFile} ] && [ -s ${oauthSecretFile} ]; then
+            rc=0; ${tailscaleJoin} || rc=$?
+            # Refused (a live node has this name): don't fall back to the
+            # reusable key, which would join as ${host}-1 next to it.
+            [ "$rc" -eq 2 ] && log "Waiting; fix the name clash and this retries."
+          fi
+          if [ "$rc" -eq 1 ] && [ "$n" -ge 30 ] && [ -s "$legacy_key" ]; then
+            # No working OAuth client after 5 min: old behaviour, reusable key.
+            log "Tailscale OAuth join unavailable; joining with the reusable auth key"
+            tailscale up --auth-key="file:$legacy_key" --ssh --accept-routes \
+              --advertise-tags=tag:device --hostname=${host} \
+              || log "tailscale up with the reusable key failed; retrying"
           fi
           n=$((n + 1))
-          if [ "$n" -eq 30 ]; then
-            log "Tailscale still isn't up after 5 min (auth key expired or missing?)."
+          if [ "$n" -eq 60 ]; then
+            log "Tailscale still isn't up after 10 min."
             log "Log in as scott and run bootstrap-join; this build continues once it's up."
           fi
           sleep 10
         done
+        # The OAuth client is only for this join.
+        rm -f ${oauthIdFile} ${oauthSecretFile}
         log "On the tailnet as $(tailscale status --json | ${pkgs.jq}/bin/jq -r .Self.DNSName)"
 
         # Peer substitution needs id_ed25519_legacy from Bitwarden; without it
@@ -172,7 +254,7 @@ in
         fi
         log "Building ${host} at $(runuser -u scott -- git -C "$repo" log --oneline -1)"
         nixos-rebuild switch --flake "$repo#${host}"
-        rm -f ${autobuildMarker}
+        rm -f ${autobuildMarker} ${oauthIdFile} ${oauthSecretFile}
         log "Switched to the full ${host} config; rebooting in 10 s"
         sleep 10
         systemctl reboot

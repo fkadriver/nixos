@@ -35,16 +35,24 @@ Then boot the host from the stick:
    place before `nixos-install`, so secrets decrypt from the first activation.
    It then zeroes the seed on the stick and reboots. Unseeded installs now
    reboot by themselves too, after a 15 s countdown (any key cancels).
-2. On first boot `bootstrap-autobuild` waits for Bitwarden's Tailscale auth key
-   and joins the tailnet with it, waits for the SSH keys, pulls `~/git/nixos`,
-   switches to the full `<host>` config and reboots into it. It prints to the
-   console; `journalctl -fu bootstrap-autobuild` shows the same. If Tailscale
-   isn't up after 5 minutes (e.g. the auth key in Bitwarden expired), it says so.
-   Run `bootstrap-join` as scott and the build carries on.
+2. On first boot `bootstrap-autobuild` joins Tailscale. sops decrypts the
+   Bitwarden login, and Bitwarden delivers the Tailscale OAuth client (item
+   "Nixos Tailscale Auth": username = client ID, password = secret; scopes
+   `devices:core` + `auth_keys`, tag `tag:device`) to `/run` only. With it,
+   the host deletes stale offline `tag:device` nodes with its hostname
+   (an online one makes it refuse and wait instead), creates a single-use
+   pre-authorized key, joins, and deletes the OAuth files. Only the bootstrap
+   config fetches the client; the full config never does. If the OAuth join
+   isn't working after 5 minutes, it falls back to the fleet's reusable
+   auth key. It then waits for the SSH keys, pulls `~/git/nixos`, switches
+   to the full `<host>` config and reboots into it. It prints to the
+   console; `journalctl -fu bootstrap-autobuild` shows the same. If
+   Tailscale isn't up after 10 minutes, it says so. Run `bootstrap-join` as
+   scott and the build carries on.
 
-Before reinstalling an existing host, delete its old node in the Tailscale
-admin console, or the new install comes up as `<host>-1` (`prepare-host.sh`
-warns about this). Other hosts trust the new SSH host key after their next
+A stale node with the same name is removed by the host itself on first
+boot (see above), so there's no `<host>-1`. Only an *online* node with the
+name blocks it: shut the old install down first. Other hosts trust the new SSH host key after their next
 rebuild (`nix-sync --apply`). Hosts with `sopsIdentity` keep their Syncthing
 device ID across the reinstall.
 
