@@ -90,6 +90,14 @@ inputs.nixpkgs.lib.nixosSystem {
           #!/usr/bin/env bash
           set -euo pipefail
 
+          # tty1 autologs in as `nixos` (installation-device.nix sets it, which
+          # beats our mkDefault "root"), and as `nixos` the seed check can't
+          # read the stick, so a seeded install fell back to the prompts
+          # (airbook, 2026-12-07). Run everything as root.
+          if [ "$(id -u)" -ne 0 ]; then
+            exec sudo --preserve-env=INSTALL_LOG_HOST "$0" "$@"
+          fi
+
           # Log the whole session: to /tmp/nixos-install.log (copied into the
           # installed system as /var/log/nixos-install.log) and, best effort,
           # live to log01's LAN syslog listener (TCP 514; it relays to the
@@ -104,22 +112,37 @@ inputs.nixpkgs.lib.nixosSystem {
             getent hosts "$INSTALL_LOG_HOST" >/dev/null && break
             sleep 2
           done
-          # One TCP connection, one RFC 3164 line per output line. Not
-          # `logger -T` reading stdin: it holds lines from a long-lived pipe
-          # and never sent anything past the first (airbook, 2026-12-07).
-          stream_to_syslog() {
+          # Ship the log to log01 from a background follower: one TCP
+          # connection, one RFC 3164 line per log line, `tail --pid` drains
+          # the rest after this script exits. Not `logger -T` reading stdin
+          # (held every line after the first) nor a socket fed from tee's
+          # process substitution (lost lines under set -e); both seen
+          # 2026-12-07 during the airbook reinstall.
+          ship_log() {
             local line h
             h=$(hostname)
-            exec 3<>"/dev/tcp/$INSTALL_LOG_HOST/514" 2>/dev/null || { cat >/dev/null; return; }
-            while IFS= read -r line; do
-              printf '<13>%(%b %e %H:%M:%S)T %s nixos-install: %s\n' -1 "$h" "$line" >&3 2>/dev/null \
-                || { cat >/dev/null; return; }
+            exec 3<>"/dev/tcp/$INSTALL_LOG_ADDR/514" || return 0
+            tail -n +1 -F --pid="$1" "$INSTALL_LOG" 2>/dev/null | while IFS= read -r line; do
+              printf '<13>%(%b %e %H:%M:%S)T %s nixos-install: %s\n' -1 "$h" "$line" >&3 || break
             done
           }
-          if [ -n "$INSTALL_LOG_HOST" ] && getent hosts "$INSTALL_LOG_HOST" >/dev/null \
-              && (exec 3<>"/dev/tcp/$INSTALL_LOG_HOST/514") 2>/dev/null; then
-            exec > >(tee -p -a "$INSTALL_LOG" >(stream_to_syslog)) 2>&1
-            echo "Logging to $INSTALL_LOG and $INSTALL_LOG_HOST (syslog tag nixos-install)"
+          : > "$INSTALL_LOG"
+          # Use the first address that accepts the connection: the name can
+          # carry stale records (log01.servers.internal also returned a dead
+          # .23 on 2026-12-07), and /dev/tcp only tries the first one.
+          INSTALL_LOG_ADDR=""
+          if [ -n "$INSTALL_LOG_HOST" ]; then
+            for a in $(getent ahostsv4 "$INSTALL_LOG_HOST" | awk '{print $1}' | sort -u); do
+              if timeout 3 bash -c "exec 3<>/dev/tcp/$a/514" 2>/dev/null; then
+                INSTALL_LOG_ADDR=$a
+                break
+              fi
+            done
+          fi
+          if [ -n "$INSTALL_LOG_ADDR" ]; then
+            ship_log $$ </dev/null >/dev/null 2>&1 &
+            exec > >(tee -p -a "$INSTALL_LOG") 2>&1
+            echo "Logging to $INSTALL_LOG and $INSTALL_LOG_HOST ($INSTALL_LOG_ADDR, syslog tag nixos-install)"
           else
             exec > >(tee -p -a "$INSTALL_LOG") 2>&1
             echo "Logging to $INSTALL_LOG ($INSTALL_LOG_HOST unreachable, no remote copy)"
@@ -357,7 +380,9 @@ inputs.nixpkgs.lib.nixosSystem {
 
       '';
 
-      # Auto-login root on tty1 and launch the install script immediately
+      # Auto-login on tty1 and launch the install script immediately. The
+      # ISO profile's "nixos" user wins over this mkDefault; the helper
+      # re-executes itself under sudo, so either works.
       services.getty.autologinUser = lib.mkDefault "root";
       programs.bash.loginShellInit = ''
         if [ "$(tty)" = "/dev/tty1" ]; then

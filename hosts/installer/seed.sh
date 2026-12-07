@@ -22,11 +22,15 @@ seed_boot_disk() {
 # Returns non-zero when the stick carries no seed.
 seed_load() {
   local disk size off header len
-  disk=$(seed_boot_disk) || return 1
-  size=$(blockdev --getsize64 "$disk") || return 1
+  disk=$(seed_boot_disk) || { echo "Seed check: couldn't find the boot disk; no seed."; return 1; }
+  size=$(blockdev --getsize64 "$disk") \
+    || { echo "Seed check: can't read $disk (not root?); ignoring any seed."; return 1; }
   off=$((size - SEED_SIZE))
   header=$(dd if="$disk" bs=64 iflag=skip_bytes skip="$off" count=1 status=none | head -c 32 | head -n1 | tr -d '\0')
-  case "$header" in NIXSEED1\ [0-9]*) ;; *) return 1 ;; esac
+  case "$header" in
+    NIXSEED1\ [0-9]*) ;;
+    *) echo "Seed check: no host seed on $disk; interactive install."; return 1 ;;
+  esac
   len=${header#NIXSEED1 }
   mkdir -p "$SEED_DIR"; chmod 700 "$SEED_DIR"
   dd if="$disk" bs=1M iflag=skip_bytes,count_bytes skip=$((off + ${#header} + 1)) count="$len" status=none \
