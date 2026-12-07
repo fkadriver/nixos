@@ -23,8 +23,6 @@ keys:
   # OTworkstation (Dell Latitude 5480)
   - &OTworkstation age17vezkecnwtvze6mcplwws496qk3q3vf43qnjwv7fgfk0jt5q735qylm2f2
 
-  # vmtest (enrolled by scripts/enroll-host.sh)
-  - &vmtest age167hlpmrdtcw0ua7kuf26zs5357j45g3sx7rn6c2q7cfd4zkzxqasavtt2l
 
 creation_rules:
   - path_regex: secrets/secrets\.yaml$
@@ -40,4 +38,3 @@ creation_rules:
           - *log01
           - *OTworkstation
           - *airbook
-          - *vmtest
