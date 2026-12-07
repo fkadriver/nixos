@@ -230,6 +230,11 @@ The script:
   `HOSTS_ONLY` entry once it's replaced with a Pi 4 (TODO.md §2). Note: `pihole
   reloaddns` is a silent no-op on NixOS (no `/run/pihole-FTL.pid`), so signal
   FTL's systemd MainPID instead.
+  Settings outside `/etc/hosts` (`dns.revServers`, `misc.dnsmasq_lines`) don't
+  reach it either: set them by hand with `sudo pihole-FTL --config <key> <value>`
+  after the deploy (lost on reboot). Changing `misc.dnsmasq_lines` makes FTL exit
+  cleanly to reload, and the unit is `Restart=on-failure`, so it stays down: run
+  `sudo systemctl start pihole-ftl` straight after (seen 2026-12-06).
 - Creates a GC root after each deploy so the compiled kernel is not garbage collected
 
 ### pihole01 boot layout (nixos-raspberrypi, `kernel` bootloader)
