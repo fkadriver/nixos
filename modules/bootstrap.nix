@@ -43,15 +43,22 @@ let
     api=https://api.tailscale.com/api/v2
     log() { echo "[tailscale-join] $*"; }
 
+    # $(cat) drops the trailing newline the Bitwarden sync writes (sent
+    # as-is via @file it made every token request a 401). Process
+    # substitution keeps the values out of curl's argv.
+    oauth_id=$(cat ${oauthIdFile})
+    oauth_secret=$(cat ${oauthSecretFile})
     token=$(curl -fsS --max-time 30 \
-      --data-urlencode "client_id@${oauthIdFile}" \
-      --data-urlencode "client_secret@${oauthSecretFile}" \
-      "$api/oauth/token" | jq -r '.access_token // empty')
+      --data-urlencode "client_id@"<(printf %s "$oauth_id") \
+      --data-urlencode "client_secret@"<(printf %s "$oauth_secret") \
+      "$api/oauth/token" | jq -r '.access_token // empty') || token=""
+    unset oauth_secret
     [ -n "$token" ] || { log "OAuth token request failed"; exit 1; }
     auth=(-H "Authorization: Bearer $token")
 
     # Same OS hostname (covers renamed copies like ${host}-1 too).
-    devices=$(curl -fsS --max-time 30 "''${auth[@]}" "$api/tailnet/-/devices?fields=all")
+    devices=$(curl -fsS --max-time 30 "''${auth[@]}" "$api/tailnet/-/devices?fields=all") \
+      || { log "Listing devices failed (OAuth client needs devices:core)"; exit 1; }
     matches=$(jq -c --arg h "${lib.toLower host}" \
       '[.devices[] | select(((.hostname // "") | ascii_downcase) == $h)]' <<<"$devices")
     if jq -e 'any(.[]; .connectedToControl == true)' <<<"$matches" >/dev/null; then
@@ -67,14 +74,15 @@ let
         continue
       fi
       log "Deleting stale offline node $name ($id)"
-      curl -fsS --max-time 30 -X DELETE "''${auth[@]}" "$api/device/$id" >/dev/null
+      curl -fsS --max-time 30 -X DELETE "''${auth[@]}" "$api/device/$id" >/dev/null \
+        || { log "Deleting $name failed (OAuth client needs devices:core write)"; exit 1; }
     done
 
     keyfile=$(mktemp -p /run)
     trap 'rm -f "$keyfile"' EXIT
     curl -fsS --max-time 30 "''${auth[@]}" -H 'Content-Type: application/json' \
       -d '{"capabilities":{"devices":{"create":{"reusable":false,"ephemeral":false,"preauthorized":true,"tags":["tag:device"]}}},"expirySeconds":3600,"description":"bootstrap ${host}"}' \
-      "$api/tailnet/-/keys" | jq -r '.key // empty' > "$keyfile"
+      "$api/tailnet/-/keys" | jq -r '.key // empty' > "$keyfile" || true
     [ -s "$keyfile" ] || { log "Could not create an auth key (check the OAuth client's scopes/tags)"; exit 1; }
     tailscale up --auth-key="file:$keyfile" --ssh --accept-routes \
       --advertise-tags=tag:device --hostname=${host}
@@ -215,6 +223,9 @@ in
           rc=1
           if [ -s ${oauthIdFile} ] && [ -s ${oauthSecretFile} ]; then
             rc=0; ${tailscaleJoin} || rc=$?
+            # Any failure other than a refusal counts as 1 (set -e in the
+            # join script can exit with curl's own status).
+            [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ] && rc=1
             # Refused (a live node has this name): don't fall back to the
             # reusable key, which would join as ${host}-1 next to it.
             [ "$rc" -eq 2 ] && log "Waiting; fix the name clash and this retries."
