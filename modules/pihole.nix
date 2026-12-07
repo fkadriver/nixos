@@ -362,15 +362,17 @@
     # Use Pi-hole for local DNS with Cloudflare malware-blocking as out-of-band fallback during boot
     networking.nameservers = lib.mkDefault [ "127.0.0.1" "1.1.1.2" ];
 
-    # Local DNS entries — shared across all Pi-hole instances
-    # Each bare name also gets a .internal name (2026-12-03). systemd-resolved
-    # clients (the NixOS hosts) never send a single-label name to DNS, only
-    # name.<search domain>, so a bare name like aruba2530 doesn't resolve there;
-    # a dotted name does. Bare names stay for clients and configs that already
-    # use them. Use the .internal name in new configs. .internal is the
-    # reserved private TLD (macOS sends .local to mDNS instead).
+    # Local DNS entries — shared across all Pi-hole instances.
+    # Only names OPNsense can't hold live here (Scott, 2026-12-06): overrides of
+    # public domains. Every LAN device name comes from OPNsense Dnsmasq, forwarded
+    # per network by dns.revServers below as <name>.<net>.internal (servers, mgmt,
+    # wifi, guest, iot, cailin). Bare names (unifi, aruba2530, ...) are forwarded
+    # too (FTL adds server=// for each revServer) and answered from OPNsense's
+    # hosts file; the UniFi APs look up "unifi" to find the controller.
+    # Flat <name>.internal can't be forwarded: FTL always adds local=/internal/,
+    # so those names (ha01.internal, unifi.internal, ...) were retired on
+    # 2026-12-06 in favour of the per-network names.
     networking.extraHosts = ''
-      192.168.10.21 unifi unifi.internal
       # OPNsense web UI FQDN: LAN-side answer so non-Tailscale clients get the
       # LAN address and the Tailscale LE certificate still matches. Tailscale
       # clients resolve this via MagicDNS (100.x) instead and never ask Pi-hole.
@@ -380,17 +382,6 @@
       # only served on its Tailscale address. /etc/hosts (not dns.hosts) so AAAA
       # gets NODATA instead of NXDOMAIN, which musl treats as "no such name".
       100.123.7.26  unifi.warthog-royal.ts.net
-      192.168.1.2   aruba2530 aruba2530.internal  # HPE Aruba 2530-24G PoE+ (SW01)
-      192.168.1.3   sw02 sw02.internal  # TL-SG108E
-      192.168.11.50 LBP162 lbp162.internal  # Canon LBP
-      192.168.11.51 Ender3V3KE ender3v3ke.internal  # Creality Ender-3 KEv3
-      192.168.10.19 idrac-nas01 idrac-nas01.internal  # iDRAC8 - nas01's T330 remote management (see docs/nas01.md)
-      # Home Assistant Green (homeassist repo): DHCP reservation in OPNsense
-      # Dnsmasq Hosts. LAN name for clients without Tailscale (e.g. the work Mac).
-      # .internal, not .local: macOS sends .local to mDNS and never asks Pi-hole.
-      # Host renamed ha01 on 2026-12-04; homeassistant.internal dropped 2026-12-06
-      # once the closet display moved to ha01.internal (the work Mac uses the IP).
-      192.168.21.21 ha01 ha01.internal
       # Cync LAN names, duplicated from misc.dnsmasq_lines below: pihole02 is
       # HOSTS_ONLY in deploy-piholes.sh, so only /etc/hosts reaches it.
       192.168.21.21 cm.gelighting.com cm-sec.gelighting.com cm-ge.xlink.cn
@@ -476,16 +467,17 @@
           # to the corresponding gateway so Pi-hole resolves local hostnames.
           # Dnsmasq listens on port 5353 (port 53 is taken by Unbound on OPNsense).
           # Append #5353 so Pi-hole sends PTR queries to the right port.
-          # A 4th field also forwards that domain's forward lookups (DHCP client
-          # names), e.g. roomba.iot.internal. VLAN 21's DHCP domain was renamed
-          # iot.lan -> iot.internal in OPNsense on 2026-12-06.
+          # The 4th field also forwards that network's domain (forward lookups of
+          # DHCP clients and OPNsense host entries), e.g. vm01.servers.internal.
+          # OPNsense's domains were renamed to <net>.internal on 2026-12-06 (were
+          # local, wifi.local, guest.local, cailin.lan; IoT iot.lan -> iot.internal).
           revServers = [
-            "true,192.168.1.0/24,192.168.1.1#5353"
-            "true,192.168.10.0/24,192.168.10.1#5353"
-            "true,192.168.11.0/24,192.168.11.1#5353"
-            "true,192.168.20.0/24,192.168.20.1#5353"
+            "true,192.168.1.0/24,192.168.1.1#5353,mgmt.internal"
+            "true,192.168.10.0/24,192.168.10.1#5353,servers.internal"
+            "true,192.168.11.0/24,192.168.11.1#5353,wifi.internal"
+            "true,192.168.20.0/24,192.168.20.1#5353,guest.internal"
             "true,192.168.21.0/24,192.168.21.1#5353,iot.internal"
-            "true,192.168.30.0/24,192.168.30.1#5353"
+            "true,192.168.30.0/24,192.168.30.1#5353,cailin.internal"
           ];
           specialDomains = {
             # Block iCloud Private Relay to prevent Apple devices bypassing Pi-hole
@@ -522,7 +514,7 @@
           interface.theme = "default-dark";
           api = {
             # Exclude local infrastructure from Top Domain/Client lists and query log
-            excludeDomains = [ "^unifi$" "^unifi\\.lan$" ];
+            excludeDomains = [ "^unifi$" "^unifi\\.lan$" "^unifi\\.servers\\.internal$" ];
             excludeClients = [ "^unifi$" "^unifi\\.lan$" ];
           };
         };

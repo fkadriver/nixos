@@ -274,7 +274,7 @@ in
       path = "/home/scott/.ssh/aruba2530_rsa";
     };
     programs.ssh.extraConfig = ''
-      Host aruba2530 aruba2530.internal
+      Host aruba2530 aruba2530.mgmt.internal
         HostName 192.168.1.2
         User scott
         IdentityFile /home/scott/.ssh/aruba2530_rsa
@@ -282,7 +282,7 @@ in
         PubkeyAcceptedAlgorithms ssh-rsa
     '';
     programs.ssh.knownHosts.aruba2530 = {
-      hostNames = [ "aruba2530" "aruba2530.internal" "192.168.1.2" ];
+      hostNames = [ "aruba2530" "aruba2530.mgmt.internal" "192.168.1.2" ];
       publicKey = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDCgX/aMjYwLb8TWyghdGVJ8Q8FXzafcHWhoGuPBGARjuYOhOcROSVpQg5/8YUsC/iaMKUP19obLQTBr6Jkq1WLy6bRB03xi6fhZ2FeRuSkdnOr2+DvWJVQWxPofBNSm50wDx5ZxpTWJuinNbhGJhc8oIJlMGWL0rusKUFtyLEHXpGVEtGRnoG4KvnMqG9FJVXu/lU8fr+cR1Yad/jp2cujpjLF3DRe7R98UueU5jvyvqTGThBPXia/Slpak9qVNzdZ+D2DLo/AGwnSi+PlvNkdIKaaLlCvue2Ifuq9IvDWF2TuQZiMca5melV8QzLaDnNUBuDub4XdKxXajh641WCH";
     };
 
