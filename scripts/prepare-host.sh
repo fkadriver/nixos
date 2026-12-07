@@ -98,8 +98,8 @@ if [[ "$(nix eval ".#nixosConfigurations.${HOST}.config.services.tailscale.authK
 fi
 if tailscale status --json 2>/dev/null \
     | jq -e --arg h "${HOST,,}" '[.Peer[]? | select((.DNSName | split(".")[0] | ascii_downcase) == $h)] | length > 0' >/dev/null; then
-    warn "the tailnet already has a node named '${HOST,,}'. Delete it in the Tailscale admin console
-      before the new install joins, or the new install comes up as '${HOST,,}-1'."
+    warn "the tailnet already has a node named '${HOST,,}'. The new install deletes it on first
+      boot, but only once it's offline: shut the old install down before booting the stick."
 fi
 
 echo
