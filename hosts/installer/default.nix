@@ -322,6 +322,7 @@ inputs.nixpkgs.lib.nixosSystem {
             echo "Tailscale and builds its full config by itself (bootstrap-autobuild)."
             sleep 10
             reboot
+            exit 0  # reboot returns at once; don't fall into the unseeded messages
           fi
           if [[ "$CONFIG" == *-bootstrap ]]; then
             echo "Not a prepare-host.sh stick, so the keys aren't enrolled: after the reboot,"

@@ -25,8 +25,14 @@ let
     export BW_CLIENTSECRET=$(cat "$CLIENT_SECRET_FILE")
     MASTER_PASSWORD=$(cat "$MASTER_PASSWORD_FILE")
 
-    # Login (idempotent — already-logged-in is not an error)
-    $BW login --apikey 2>/dev/null || true
+    # Login unless already logged in. Report a failure instead of hiding it:
+    # `bw serve` then dies with a bare "You are not logged in." (vmtest
+    # first boot, 2026-12-07, gave no other clue).
+    if ! $BW login --check >/dev/null 2>&1; then
+      if ! LOGIN_OUT=$($BW login --apikey 2>&1); then
+        echo "Error: bw login --apikey failed: $LOGIN_OUT" >&2
+      fi
+    fi
 
     # Find a free port
     BW_PORT=$(${pkgs.python3}/bin/python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1]); s.close()')
