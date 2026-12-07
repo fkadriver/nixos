@@ -99,7 +99,9 @@ in {
       hostNames = [ p.sshHost "${p.sshHost}.warthog-royal.ts.net" ];
       publicKey = hostKeys.${p.configName};
     }) otherPeers)
-    // {
+    # Only for peers: a host without a pinned key (e.g. the vmtest guest's
+    # bootstrap) has no loopback builds to verify.
+    // lib.optionalAttrs (hostKeys ? ${hostname}) {
       localhost = {
         hostNames = [ "localhost" "127.0.0.1" "::1" ];
         publicKey = hostKeys.${hostname};

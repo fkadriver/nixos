@@ -73,6 +73,7 @@
         vm01 = ./hosts/vm01/hardware-configuration.nix;
         nas01 = ./hosts/nas01/hardware.nix;
         log01 = ./hosts/log01/hardware.nix;
+        vmtest = ./hosts/vmtest/hardware.nix;
       };
       mkBootstrap = name: hardware: inputs.nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
@@ -122,6 +123,8 @@
         pihole01 = import ./hosts/pihole01 flakeContext;
         pihole02 = import ./hosts/pihole02 flakeContext;
         installer = import ./hosts/installer flakeContext;
+        # QEMU guest for testing the seeded install end to end
+        vmtest = import ./hosts/vmtest flakeContext;
       } // bootstrapConfigurations;
 
       # Disko-only configurations used by the installer for disk partitioning.
@@ -161,6 +164,18 @@
             nixosModules.disko-config
             ({ lib, ... }: {
               disko.devices.disk.main.device = lib.mkForce "/dev/nvme0n1";
+            })
+          ];
+        }).config;
+        # Test VM: small swap so a 20G virtual disk is enough
+        vmtest = (inputs.nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          modules = [
+            inputs.disko.nixosModules.disko
+            nixosModules.disko-config
+            ({ lib, ... }: {
+              disko.devices.disk.main.device = lib.mkForce "/dev/vda";
+              disko.devices.lvm_vg.main_vg.lvs.swap.size = lib.mkForce "1G";
             })
           ];
         }).config;
