@@ -90,6 +90,34 @@ inputs.nixpkgs.lib.nixosSystem {
           #!/usr/bin/env bash
           set -euo pipefail
 
+          # Log the whole session: to /tmp/nixos-install.log (copied into the
+          # installed system as /var/log/nixos-install.log) and, best effort,
+          # live to log01's LAN syslog listener (TCP 514; it relays to the
+          # fleet collector), so a failed install leaves a trail even if the
+          # ISO's RAM disk is gone. tee -p keeps the console going if the
+          # remote stream dies. Override with INSTALL_LOG_HOST=<host|ip>, or
+          # set it empty to skip the remote copy.
+          INSTALL_LOG=/tmp/nixos-install.log
+          INSTALL_LOG_HOST="''${INSTALL_LOG_HOST-log01.servers.internal}"
+          for _ in $(seq 1 15); do
+            [ -z "$INSTALL_LOG_HOST" ] && break
+            getent hosts "$INSTALL_LOG_HOST" >/dev/null && break
+            sleep 2
+          done
+          if [ -n "$INSTALL_LOG_HOST" ] && getent hosts "$INSTALL_LOG_HOST" >/dev/null \
+              && logger -n "$INSTALL_LOG_HOST" -P 514 -T -t nixos-install -- "installer session starting" 2>/dev/null; then
+            exec > >(tee -p -a "$INSTALL_LOG" \
+              >(logger -n "$INSTALL_LOG_HOST" -P 514 -T -t nixos-install 2>/dev/null || cat >/dev/null)) 2>&1
+            echo "Logging to $INSTALL_LOG and $INSTALL_LOG_HOST (syslog tag nixos-install)"
+          else
+            exec > >(tee -p -a "$INSTALL_LOG") 2>&1
+            echo "Logging to $INSTALL_LOG ($INSTALL_LOG_HOST unreachable, no remote copy)"
+          fi
+          save_install_log() {
+            [ -d /mnt/var/log ] && install -m 600 "$INSTALL_LOG" /mnt/var/log/nixos-install.log || true
+          }
+          trap save_install_log EXIT
+
           echo "=== NixOS Automated Installer ==="
           echo ""
 
@@ -253,6 +281,7 @@ inputs.nixpkgs.lib.nixosSystem {
 
           echo ""
           echo "Installation complete!"
+          save_install_log
           if $SEEDED; then
             seed_wipe
             echo "Rebooting in 10 seconds; remove the stick. On first boot $HOST joins"
@@ -260,12 +289,18 @@ inputs.nixpkgs.lib.nixosSystem {
             sleep 10
             reboot
           fi
-          echo "You can now reboot into your new system."
-          read -p "Reboot now? (yes/no): " reboot
-
-          if [ "$reboot" == "yes" ]; then
-            sudo reboot
+          if [[ "$CONFIG" == *-bootstrap ]]; then
+            echo "Not a prepare-host.sh stick, so the keys aren't enrolled: after the reboot,"
+            echo "log in as scott, run bootstrap-join, then scripts/enroll-host.sh ''${CONFIG%-bootstrap}"
+            echo "from a fleet host (docs/installing.md)."
           fi
+          echo "Install log: /var/log/nixos-install.log on the new system."
+          if read -r -t 15 -n 1 -p "Rebooting in 15 seconds; press any key to stay in the installer... " _; then
+            echo ""; echo "Not rebooting. Run 'reboot' when ready."
+            exit 0
+          fi
+          echo ""
+          reboot
         '';
         mode = "0755";
       };

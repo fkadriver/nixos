@@ -33,7 +33,8 @@ Then boot the host from the stick:
 1. The installer finds the seed, shows the host and disk and installs
    `<host>-bootstrap` after a 30 s countdown (any key aborts). The keys go into
    place before `nixos-install`, so secrets decrypt from the first activation.
-   It then zeroes the seed on the stick and reboots.
+   It then zeroes the seed on the stick and reboots. Unseeded installs now
+   reboot by themselves too, after a 15 s countdown (any key cancels).
 2. On first boot `bootstrap-autobuild` waits for Bitwarden's Tailscale auth key
    and joins the tailnet with it, waits for the SSH keys, pulls `~/git/nixos`,
    switches to the full `<host>` config and reboots into it. It prints to the
@@ -131,6 +132,19 @@ except **latitude**: its current install predates disko (plain ext4 on
 `sda2`), so `hosts/latitude/hardware.nix` has a `diskoLayout` switch. Flip it
 to `true` in its own commit right before reinstalling latitude; until then the
 script refuses latitude's full build (use `--no-build` to enroll keys only).
+
+## Logs
+
+- **Installer (ISO):** the helper logs its whole session to
+  `/tmp/nixos-install.log`, copies it into the new system as
+  `/var/log/nixos-install.log`, and streams it live to log01's LAN syslog
+  listener (`log01.servers.internal:514`, tag `nixos-install`, filed under
+  `/var/log/remote/nixos-installer/` on log01). The remote copy is best effort:
+  if the name doesn't resolve within ~30 s it's skipped. Override with
+  `INSTALL_LOG_HOST=<host|ip> /etc/nixos-install-helper.sh`.
+- **Bootstrap and full build:** `bootstrap-autobuild` writes to the journal
+  (persistent). `common.nix`'s rsyslog forwards it to the fleet collector,
+  queueing on disk until Tailscale is up.
 
 ## Other notes
 
