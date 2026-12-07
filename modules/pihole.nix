@@ -364,7 +364,10 @@
 
     # Local DNS entries — shared across all Pi-hole instances.
     # Only names OPNsense can't hold live here (Scott, 2026-12-06): overrides of
-    # public domains. Every LAN device name comes from OPNsense Dnsmasq, forwarded
+    # public domains (the Cync names). *.warthog-royal.ts.net is never static:
+    # Pi-hole forwards it to MagicDNS (misc.dnsmasq_lines), so Tailscale is its
+    # only source (Scott, 2026-12-06; the opnsense/unifi LAN overrides were
+    # removed). Every LAN device name comes from OPNsense Dnsmasq, forwarded
     # per network by dns.revServers below as <name>.<net>.internal (servers, mgmt,
     # wifi, guest, iot, cailin). Bare names (unifi, aruba2530, ...) are forwarded
     # too (FTL adds server=// for each revServer) and answered from OPNsense's
@@ -373,15 +376,6 @@
     # so those names (ha01.internal, unifi.internal, ...) were retired on
     # 2026-12-06 in favour of the per-network names.
     networking.extraHosts = ''
-      # OPNsense web UI FQDN: LAN-side answer so non-Tailscale clients get the
-      # LAN address and the Tailscale LE certificate still matches. Tailscale
-      # clients resolve this via MagicDNS (100.x) instead and never ask Pi-hole.
-      192.168.1.1   opnsense.warthog-royal.ts.net
-      # UniFi controller's Tailscale Serve FQDN, for Home Assistant (homeassist
-      # repo): HA's containers don't use MagicDNS, and the controller's LE cert is
-      # only served on its Tailscale address. /etc/hosts (not dns.hosts) so AAAA
-      # gets NODATA instead of NXDOMAIN, which musl treats as "no such name".
-      100.123.7.26  unifi.warthog-royal.ts.net
       # Cync LAN names, duplicated from misc.dnsmasq_lines below: pihole02 is
       # HOSTS_ONLY in deploy-piholes.sh, so only /etc/hosts reaches it.
       192.168.21.21 cm.gelighting.com cm-sec.gelighting.com cm-ge.xlink.cn
@@ -509,6 +503,13 @@
           "address=/cm.gelighting.com/192.168.21.21"
           "address=/cm-sec.gelighting.com/192.168.21.21"
           "address=/cm-ge.xlink.cn/192.168.21.21"
+
+          # Tailnet names come only from Tailscale (Scott, 2026-12-06): forward
+          # warthog-royal.ts.net to MagicDNS on this Pi's tailscaled. Clients that
+          # don't run Tailscale themselves (Home Assistant's containers, for its
+          # UniFi integration at unifi.warthog-royal.ts.net) get the 100.x answer.
+          # ts.net isn't DNSSEC-signed, so validation doesn't reject it.
+          "server=/warthog-royal.ts.net/100.100.100.100"
         ];
         webserver = {
           interface.theme = "default-dark";
