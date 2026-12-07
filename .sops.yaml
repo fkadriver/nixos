@@ -18,7 +18,7 @@ keys:
   - &log01 age16nddzmvt0n90nwgsaua9qr8d4fzswsqvyn6ts9h8qucdsnn53y5q3f2eps
 
   # airbook (MacBook Air 7,2 on NixOS, installed 2026-11-21)
-  - &airbook age18vpsvdfxqdxu9s9j25vfs779zd5l83evzpa6645z0uf7jdc3y5zq7a8xtn
+  - &airbook age1lzv8e3wn58e4gfa0vg6d2qr4kma773dl7rnkd0ptktwfgdkcuvkq5x8fx2
 
   # OTworkstation (Dell Latitude 5480)
   - &OTworkstation age17vezkecnwtvze6mcplwws496qk3q3vf43qnjwv7fgfk0jt5q735qylm2f2
