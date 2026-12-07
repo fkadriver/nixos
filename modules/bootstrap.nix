@@ -264,6 +264,10 @@ in
           runuser -u scott -- git clone -q https://github.com/fkadriver/nixos "$repo"
         fi
         log "Building ${host} at $(runuser -u scott -- git -C "$repo" log --oneline -1)"
+        # This runs as root on scott's checkout; without this Nix's libgit2
+        # refuses it ("repository path ... is not owned by current user").
+        git config --global --get-all safe.directory | grep -qxF "$repo" \
+          || git config --global --add safe.directory "$repo"
         nixos-rebuild switch --flake "$repo#${host}"
         rm -f ${autobuildMarker} ${oauthIdFile} ${oauthSecretFile}
         log "Switched to the full ${host} config; rebooting in 10 s"
