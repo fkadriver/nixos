@@ -206,6 +206,10 @@ in
       path = [
         config.system.build.nixos-rebuild config.nix.package
         config.services.tailscale.package pkgs.git pkgs.util-linux pkgs.coreutils pkgs.systemd
+        # ssh-ng:// substituters (fleet peers) and remote builders need it;
+        # without it the build falls back to cache.nixos.org and compiles
+        # whatever only the fleet has (vmtest, 2026-12-07).
+        config.programs.ssh.package
       ];
       environment.HOME = "/root";
       serviceConfig = {
