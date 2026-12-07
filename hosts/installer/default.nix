@@ -104,10 +104,21 @@ inputs.nixpkgs.lib.nixosSystem {
             getent hosts "$INSTALL_LOG_HOST" >/dev/null && break
             sleep 2
           done
+          # One TCP connection, one RFC 3164 line per output line. Not
+          # `logger -T` reading stdin: it holds lines from a long-lived pipe
+          # and never sent anything past the first (airbook, 2026-12-07).
+          stream_to_syslog() {
+            local line h
+            h=$(hostname)
+            exec 3<>"/dev/tcp/$INSTALL_LOG_HOST/514" 2>/dev/null || { cat >/dev/null; return; }
+            while IFS= read -r line; do
+              printf '<13>%(%b %e %H:%M:%S)T %s nixos-install: %s\n' -1 "$h" "$line" >&3 2>/dev/null \
+                || { cat >/dev/null; return; }
+            done
+          }
           if [ -n "$INSTALL_LOG_HOST" ] && getent hosts "$INSTALL_LOG_HOST" >/dev/null \
-              && logger -n "$INSTALL_LOG_HOST" -P 514 -T -t nixos-install -- "installer session starting" 2>/dev/null; then
-            exec > >(tee -p -a "$INSTALL_LOG" \
-              >(logger -n "$INSTALL_LOG_HOST" -P 514 -T -t nixos-install 2>/dev/null || cat >/dev/null)) 2>&1
+              && (exec 3<>"/dev/tcp/$INSTALL_LOG_HOST/514") 2>/dev/null; then
+            exec > >(tee -p -a "$INSTALL_LOG" >(stream_to_syslog)) 2>&1
             echo "Logging to $INSTALL_LOG and $INSTALL_LOG_HOST (syslog tag nixos-install)"
           else
             exec > >(tee -p -a "$INSTALL_LOG") 2>&1
