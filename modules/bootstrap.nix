@@ -198,8 +198,8 @@ in
       after = [ "network-online.target" "tailscaled.service" "bitwarden-secrets-sync.service" ];
       unitConfig = {
         ConditionPathExists = autobuildMarker;
-        # The full config doesn't define this unit; keep it running through
-        # the switch so it can reboot afterwards.
+        # Belt and braces: don't stop this unit if a rebuild removes it
+        # (the build itself uses `nixos-rebuild boot`, see below).
         X-StopOnRemoval = false;
       };
       restartIfChanged = false;
@@ -272,9 +272,13 @@ in
         # refuses it ("repository path ... is not owned by current user").
         git config --global --get-all safe.directory | grep -qxF "$repo" \
           || git config --global --add safe.directory "$repo"
-        nixos-rebuild switch --flake "$repo#${host}"
+        # `boot`, not `switch`: the full config doesn't define this unit, so
+        # a switch reloads systemd under it, it falls back to the default
+        # 90 s start timeout and gets killed before the cleanup and reboot
+        # (airbook reinstall, 2026-12-07). The reboot activates it instead.
+        nixos-rebuild boot --flake "$repo#${host}"
         rm -f ${autobuildMarker} ${oauthIdFile} ${oauthSecretFile}
-        log "Switched to the full ${host} config; rebooting in 10 s"
+        log "Full ${host} config is the boot default; rebooting into it in 10 s"
         sleep 10
         systemctl reboot
       '';

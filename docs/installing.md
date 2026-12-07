@@ -44,8 +44,8 @@ Then boot the host from the stick:
    pre-authorized key, joins, and deletes the OAuth files. Only the bootstrap
    config fetches the client; the full config never does. If the OAuth join
    isn't working after 5 minutes, it falls back to the fleet's reusable
-   auth key. It then waits for the SSH keys, pulls `~/git/nixos`, switches
-   to the full `<host>` config and reboots into it. It prints to the
+   auth key. It then waits for the SSH keys, pulls `~/git/nixos`, builds
+   the full `<host>` config as the boot default and reboots into it. It prints to the
    console; `journalctl -fu bootstrap-autobuild` shows the same. If
    Tailscale isn't up after 10 minutes, it says so. Run `bootstrap-join` as
    scott and the build carries on.
