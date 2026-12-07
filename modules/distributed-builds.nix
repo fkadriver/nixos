@@ -62,7 +62,7 @@ let
     nas01         = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPIZPV9hUboOiTvvmg6KnrjxP1c9EfPMIKjwDJmEty3P";
     log01         = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDKDdmgKpoK8Cc3ctJen+lDXVS9ja43h90bvuIKbo6K8";
     OTworkstation = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAr1llFWqwi3IeqSWJ6iGDPdEbyba4HP2LorFdhcBm39";
-    airbook       = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAh/Ls3xNMxe0huxOZghEBBee7NL5Yi12F55XXRlCNLq";
+    airbook       = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBbrFbu0bLwmHksyvB2A4KH3XZou0+MBRiKflbugCixn";
   };
 in {
   imports = [ inputs.sops-nix.nixosModules.sops ];
