@@ -28,8 +28,8 @@
           "--accept-routes"
           "--ssh"
         ];
-        # Auto-authenticate using auth key from Bitwarden secrets
-        # The key is fetched from Bitwarden and stored at /run/bitwarden-secrets/
+        # Auto-authenticate if a host defines a tailscale_auth_key Bitwarden
+        # secret (none do: the fleet joins via bootstrap.nix, see there)
         authKeyFile =
           if (config.services ? bitwarden && config.services.bitwarden.enable && config.services.bitwarden.secrets ? tailscale_auth_key)
           then "/run/bitwarden-secrets/tailscale_auth_key"

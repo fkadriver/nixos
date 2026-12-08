@@ -29,12 +29,9 @@
 
     # Service secrets - same across all machines
     secrets = {
-      tailscale_auth_key = {
-        name = "tailscale_auth_key";
-        itemId = "5cf273b2-68ee-443b-add1-b3c901698464";  # BW_Name: NixOS Machines Auth Key
-        field = "tskey";                                   # Custom field in Secure Note
-        mode = "0400";
-      };
+      # No reusable Tailscale auth key: new hosts join with a single-use key
+      # minted by bootstrap-autobuild from the OAuth client (bootstrap.nix),
+      # or by hand with bootstrap-join.
       borg_passphrase = {
         name = "borg_passphrase";
         itemId = "91db7811-ddf1-49aa-8a42-b3d60188a6e6";  # BW_Name: Borg Encryption

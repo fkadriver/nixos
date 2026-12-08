@@ -179,9 +179,8 @@ in
     systemd.services.bitwarden-secrets-sync.serviceConfig.ExecStartPost = [
       "${pkgs.bash}/bin/bash -c '[ -e ${autobuildMarker} ] || rm -f ${oauthIdFile} ${oauthSecretFile}'"
     ];
-    # Don't let tailscaled-autoconnect join with the fleet's reusable key
-    # before bootstrap-autobuild has removed a stale node of the same name
-    # (that join comes up as <host>-1).
+    # Never let tailscaled-autoconnect join on its own: it would come up as
+    # <host>-1 next to a stale node that bootstrap-autobuild hasn't removed.
     services.tailscale.authKeyFile = lib.mkForce null;
 
     # Seeded (unattended) install: on first boot, join Tailscale with the
@@ -222,7 +221,6 @@ in
         log() { echo "[bootstrap-autobuild] $*"; }
         log "Seeded install of ${host}: joining Tailscale"
         n=0
-        legacy_key=/run/bitwarden-secrets/tailscale_auth_key
         until tailscale status --peers=false >/dev/null 2>&1; do
           rc=1
           if [ -s ${oauthIdFile} ] && [ -s ${oauthSecretFile} ]; then
@@ -230,16 +228,8 @@ in
             # Any failure other than a refusal counts as 1 (set -e in the
             # join script can exit with curl's own status).
             [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ] && rc=1
-            # Refused (a live node has this name): don't fall back to the
-            # reusable key, which would join as ${host}-1 next to it.
+            # Refused: a live node has this name.
             [ "$rc" -eq 2 ] && log "Waiting; fix the name clash and this retries."
-          fi
-          if [ "$rc" -eq 1 ] && [ "$n" -ge 30 ] && [ -s "$legacy_key" ]; then
-            # No working OAuth client after 5 min: old behaviour, reusable key.
-            log "Tailscale OAuth join unavailable; joining with the reusable auth key"
-            tailscale up --auth-key="file:$legacy_key" --ssh --accept-routes \
-              --advertise-tags=tag:device --hostname=${host} \
-              || log "tailscale up with the reusable key failed; retrying"
           fi
           n=$((n + 1))
           if [ "$n" -eq 60 ]; then

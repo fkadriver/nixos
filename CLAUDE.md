@@ -176,7 +176,7 @@ sops updatekeys secrets/secrets.yaml
 
 **NixOS Systems:**
 - Use `bitwarden-scott.nix` module which configures `services.bitwarden.sshKeys` to fetch SSH keys from Bitwarden during system activation
-- Other secrets (Tailscale auth keys, WiFi passwords, etc.) are stored encrypted in `secrets.yaml` and deployed via sops-nix
+- Other secrets (Borg passphrase, Wazuh enrollment, WiFi passwords, etc.) come from Bitwarden or `secrets.yaml`. There is no reusable Tailscale auth key: new hosts join with the bootstrap-only OAuth client (`modules/bootstrap.nix`, see `docs/installing.md`)
 - Reference sops secrets via `config.sops.secrets."path/to/secret".path`
 
 **What's in secrets.yaml:**

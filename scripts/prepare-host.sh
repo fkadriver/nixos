@@ -93,9 +93,6 @@ ISO_END=$(sudo isosize "$USB" 2>/dev/null || echo 0)
 (( ISO_END > 0 && ISO_END + SEED_SIZE < USB_SIZE )) || die "no room after the ISO on $USB for the seed"
 SEED_OFFSET=$((USB_SIZE - SEED_SIZE))
 
-if [[ "$(nix eval ".#nixosConfigurations.${HOST}.config.services.tailscale.authKeyFile" 2>/dev/null)" == null ]]; then
-    warn "${HOST}'s config has no Tailscale auth key; first boot will need bootstrap-join"
-fi
 if tailscale status --json 2>/dev/null \
     | jq -e --arg h "${HOST,,}" '[.Peer[]? | select((.DNSName | split(".")[0] | ascii_downcase) == $h)] | length > 0' >/dev/null; then
     warn "the tailnet already has a node named '${HOST,,}'. The new install deletes it on first
