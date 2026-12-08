@@ -36,7 +36,10 @@
         vm01 = "tailscale ssh vm01";
         otworkstation = "tailscale ssh OTworkstation";
         work-debian = "tailscale ssh sjensen@work-debian";
-        ha = "tailscale ssh root@ha01";
+        # HA OS: its SSH add-on (Advanced SSH & Web Terminal) on the LAN IP.
+        # Was `tailscale ssh root@ha01`, which the tailnet policy denies since
+        # root logins were blocked (2026-12-08).
+        ha = "ssh -p 2222 -i ~/.ssh/id_ed25519_legacy scott@192.168.21.21";
 
         # iDRAC8 (nas01's T330 remote management), 192.168.10.19. LAN-only —
         # OPNsense doesn't route this from the wifi VLAN, so this alias only

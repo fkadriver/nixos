@@ -44,7 +44,7 @@ let
             log01    = "tailscale ssh log01";
             otworkstation = "tailscale ssh OTworkstation";
             ot       = "tailscale ssh OTworkstation";
-            ha       = "tailscale ssh root@ha01";
+            ha       = "ssh -p 2222 -i ~/.ssh/id_ed25519_legacy scott@192.168.21.21";  # HA SSH add-on; see shell-aliases.nix
             aruba    = "ssh aruba2530";
 
             # Tailscale troubleshooting
