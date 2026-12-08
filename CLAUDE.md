@@ -119,6 +119,7 @@ modules `dnclient.nix`/`nebula.nix` are in `archive/modules/`; see
 - `git-repos.nix` - Clones each host's initial repos into `~/git` (`services.gitRepos.repos`; clone-only, git-sync keeps them current)
 - `disko-config.nix` - Automated disk partitioning (1GB boot + LVM)
 - `wireless.nix` - WiFi auto-connect for JEN_ACRES network
+- `no-root-login.nix` - No root logins anywhere (locked password, sshd PermitRootLogin no; loopback build exception on latitude/vm01). Imported by `user-scott.nix`; Tailscale SSH denies root by policy too
 - `3d-printing.nix` - OrcaSlicer, FreeCAD, OpenSCAD, Blender, MeshLab, SolveSpace, f3d
 - `home-design.nix` - Sweet Home 3D for interior design and floor plans (with plugin installer)
 - `vscode.nix` - VSCode with gnome-keyring integration

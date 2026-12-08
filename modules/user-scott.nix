@@ -1,5 +1,8 @@
 { inputs, ... }@flakeContext:
 { config, lib, pkgs, ... }: {
+  # Every host with scott as its user also gets no root logins.
+  imports = [ inputs.self.nixosModules.no-root-login ];
+
   config = {
     users = {
       users = {

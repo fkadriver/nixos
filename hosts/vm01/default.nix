@@ -99,6 +99,12 @@ let
         enable = true;
         listenAddresses = [{ addr = "127.0.0.1"; port = 22; }];
         settings.PasswordAuthentication = false;
+        # no-root-login.nix sets PermitRootLogin no; root may still use its
+        # build key from loopback (the only address sshd listens on here).
+        extraConfig = ''
+          Match Address 127.0.0.1,::1
+            PermitRootLogin prohibit-password
+        '';
       };
 
       # Root SSH key for --build-host localhost
