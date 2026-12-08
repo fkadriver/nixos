@@ -26,7 +26,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.vm
 | `vm01` | Dell Latitude E7270 | Headless | Immich app + Postgres |
 | `log01` | Shuttle Zingbox GL014G128W10 | Headless | Centralized syslog collector |
 | `nas01` | Dell PowerEdge T330 | Headless | NAS / Borg backup hub / Immich data (NFS) |
-| `pihole01` | Raspberry Pi 3B | Headless | Primary Pi-hole DNS |
+| `pihole01` | Raspberry Pi 4B | Headless | Primary Pi-hole DNS |
 | `pihole02` | Raspberry Pi 3B | Headless | Secondary Pi-hole DNS |
 | `installer` | N/A | N/A | Bootable installation ISO |
 | `airbook` | MacBook Air 7,2 | KDE Plasma | Daily driver (NixOS again, 2026-11) |
@@ -45,7 +45,7 @@ See [docs/hosts.md](docs/hosts.md) for detailed host documentation.
 │   ├── vm01/             # Immich app + Postgres
 │   ├── nas01/            # NAS / Borg backup hub / Immich data (NFS)
 │   ├── log01/            # Centralized syslog collector
-│   ├── pihole01/         # Primary Pi-hole DNS (RPi 3B)
+│   ├── pihole01/         # Primary Pi-hole DNS (RPi 4B)
 │   ├── pihole02/         # Secondary Pi-hole DNS (RPi 3B)
 │   ├── airbook/          # MacBook Air 7,2 NixOS (KDE; xfce.nix variant)
 │   └── installer/        # Installation ISO

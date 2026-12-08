@@ -81,7 +81,7 @@ Then add to `.sops.yaml` and run `sops updatekeys secrets/secrets.yaml`.
 **Note:** Headless server. ZFS pool and WD drive are not disko-managed — they survive OS reinstalls (`zpool import -f pool` once after install). IDrive360 runs in an `ubuntu:24.04` container because its installer self-updates at runtime. Borg's `BORG_RSH` uses `tailscale ssh` rather than pinned OpenSSH, so a future host-key rotation (e.g. another hardware swap) won't need manual re-pinning. See [nas01.md](nas01.md) for full reference, including the T330 migration history.
 
 ### pihole01
-**Raspberry Pi 3B** - Primary Pi-hole DNS server
+**Raspberry Pi 4B** - Primary Pi-hole DNS server
 
 | | |
 |---|---|
@@ -160,7 +160,7 @@ boot, add `sudo age-keygen -y /var/lib/sops-nix/key.txt` to `.sops.yaml` and run
 | `vm01` | Server | None | Immich app + Postgres |
 | `nas01` | Server | None | NAS / backup hub / Immich data |
 | `log01` | Server | None | Syslog collector |
-| `pihole01` | RPi 3B | None | Primary Pi-hole DNS |
+| `pihole01` | RPi 4B | None | Primary Pi-hole DNS |
 | `pihole02` | RPi 3B | None | Secondary Pi-hole DNS |
 | `installer` | ISO | N/A | Installation media |
 | `airbook` | Laptop | KDE | MacBook Air 7,2 |
