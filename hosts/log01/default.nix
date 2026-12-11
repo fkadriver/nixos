@@ -29,6 +29,13 @@ let
       # needs WoL on in the BIOS, and ErP off.
       networking.interfaces.eno1.wakeOnLan.enable = true;
 
+      # Force enp2s0 down at every network start (belt-and-suspenders with
+      # networkmanager.unmanaged — doesn't survive a driver reload, hence
+      # re-applied here rather than set once).
+      networking.localCommands = ''
+        ${pkgs.iproute2}/bin/ip link set enp2s0 down 2>/dev/null || true
+      '';
+
       services.shutdownListener.enable = true;
 
       # No override needed anymore — the fleet-wide target is the
@@ -49,6 +56,11 @@ let
       networking = {
         hostName = "log01";
         networkmanager.enable = true;
+        # enp2s0 is the spare Realtek NIC, unused (no cable). Unmanaged +
+        # forced down (below) so a cable plugged into the wrong switch port
+        # can't silently join the network — NetworkManager would otherwise
+        # auto-DHCP it. Same approach as nas01's eno2.
+        networkmanager.unmanaged = [ "enp2s0" ];
         firewall = {  
           allowedTCPPorts = [ 514 ];
           allowedUDPPorts = [ 514 ];
