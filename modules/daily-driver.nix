@@ -371,6 +371,7 @@ PYEOF
       pocket-casts
       handbrake  # Video transcoding
       discord
+      signal-desktop  # Signal messenger; links to the phone as a secondary device
 
       # Home Assistant: there is no official HA desktop/companion client for
       # Linux, so this is the community one (joshuar/go-hass-agent) — same role
