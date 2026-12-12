@@ -333,6 +333,29 @@ PYEOF
       };
     };
 
+    # Signal Desktop: keep running in the system tray when the window closes.
+    # Only this one key of ~/.config/Signal/ephemeral.json is managed; Signal
+    # rewrites the file on exit (window geometry), so it can't be a symlink.
+    # Skipped until Signal has created the file on first launch.
+    systemd.user.services.signal-tray-setting = {
+      description = "Signal Desktop tray setting";
+      wantedBy = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = pkgs.writeShellScript "signal-tray-setting" ''
+          f="$HOME/.config/Signal/ephemeral.json"
+          [ -f "$f" ] || exit 0
+          # Signal running now would overwrite the edit on exit.
+          ${pkgs.procps}/bin/pgrep -u "$USER" -x signal-desktop >/dev/null && exit 0
+          ${pkgs.jq}/bin/jq -e '."system-tray-setting" == "MinimizeToSystemTray"' "$f" >/dev/null && exit 0
+          tmp=$(mktemp)
+          ${pkgs.jq}/bin/jq '."system-tray-setting" = "MinimizeToSystemTray"' "$f" > "$tmp" \
+            && mv "$tmp" "$f"
+        '';
+      };
+    };
+
     environment.systemPackages = with pkgs; [
       anki
       geany
