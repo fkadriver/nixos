@@ -18,7 +18,6 @@ let
       inputs.self.nixosModules.deploy-pihole
       inputs.self.nixosModules.screen-recording
       inputs.self.nixosModules.forscan
-      inputs.self.nixosModules.esphome-flash
       inputs.self.nixosModules.fwupd
       inputs.self.nixosModules.git-repos
     ];
@@ -28,7 +27,6 @@ let
       };
 
       services.forscan.enable = true;
-      services.esphomeFlash.enable = true;
 
       # latitude's Bluetooth mirrors iPhone notifications (ANCS); airbook's
       # built-in BT 4.0 can't, so repeat latitude's Tether popups there.
