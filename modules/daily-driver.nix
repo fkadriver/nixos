@@ -63,9 +63,10 @@ in
 
   config = {
 
-    # ESPHome CLI + flashing udev rules + `esphome-flash`. Moved here from
-    # hosts/latitude so airbook can flash and validate configs too. The configs
-    # and secrets live in ~/esphome/ on each machine (not in git).
+    # USB access for flashing ESP32 boards: udev rules (/dev/esp32-flash) and the
+    # dialout group. The ESPHome CLI and `esphome-flash` live in the homeassist
+    # repo's devShell (`nix develop` there), not on the system. Configs and
+    # secrets live in ~/esphome/ on each machine (not in git).
     services.esphomeFlash.enable = true;
 
     # Tether: wireless iPhone clipboard/file/SMS/notification bridge. Replaces

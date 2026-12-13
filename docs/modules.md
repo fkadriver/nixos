@@ -95,7 +95,7 @@ This document provides a high-level overview of all available modules in this re
 | Module | Description |
 |--------|-------------|
 | `forscan.nix` | FORScan (Ford/Lincoln/Mazda OBD-II tool) via Wine. Provides `forscan` command, udev rule for OBDLink EX (FTDI + STM32 variants), maps adapter to COM1 |
-| `esphome-flash.nix` | ESPHome CLI, udev rules for ESP32 boards (M5Stack FTDI, native USB serial) and the `esphome-flash <config.yaml>` wrapper. Enabled for every daily driver by `daily-driver.nix` (option `services.esphomeFlash`) |
+| `esphome-flash.nix` | USB access for flashing ESP32 boards: udev rules (M5Stack FTDI, native USB serial) that make `/dev/esp32-flash`, plus the `dialout` group. Enabled for every daily driver by `daily-driver.nix` (option `services.esphomeFlash`). The ESPHome CLI and the `esphome-flash <config.yaml>` wrapper are in the homeassist repo's `nix develop` shell, not installed system-wide |
 
 ## Module Architecture
 
