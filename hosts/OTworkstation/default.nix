@@ -80,10 +80,17 @@ let
       inputs.self.nixosModules.vmware
       inputs.self.nixosModules.wireless
       inputs.self.nixosModules.fwupd
+      inputs.self.nixosModules.esphome-flash
       inputs.self.nixosModules.distributed-builds
     ];
     config = {
       networking.hostName = "OTworkstation";
+
+      # The only ESP32 flashing point (Scott, 2026-12-13): a laptop with a dead
+      # battery that never leaves the desk, so the board secrets and the serial
+      # access (dialout group) stay off the daily drivers, which can end up on
+      # untrusted networks. The ESPHome CLI is the homeassist repo's devShell.
+      services.esphomeFlash.enable = true;
 
       # Home-manager builds scott's dotfiles (.bashrc, .profile, starship, etc.)
       home-manager.useGlobalPkgs = true;

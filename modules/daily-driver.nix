@@ -56,18 +56,11 @@ in
     inputs.self.nixosModules.smart-monitor
     inputs.self.nixosModules.disk-usage-monitor
     inputs.self.nixosModules.mcp-nixos
-    inputs.self.nixosModules.esphome-flash
     inputs.home-manager.nixosModules.home-manager
     (inputs.self.homeConfigurations.scott).nixosModule
   ];
 
   config = {
-
-    # USB access for flashing ESP32 boards: udev rules (/dev/esp32-flash) and the
-    # dialout group. The ESPHome CLI and `esphome-flash` live in the homeassist
-    # repo's devShell (`nix develop` there), not on the system. Configs and
-    # secrets live in ~/esphome/ on each machine (not in git).
-    services.esphomeFlash.enable = true;
 
     # Tether: wireless iPhone clipboard/file/SMS/notification bridge. Replaces
     # iphone.nix's USB-only libimobiledevice/ifuse setup (which never actually
