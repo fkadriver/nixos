@@ -167,6 +167,7 @@ Queries every NixOS host over SSH (in parallel) and prints a table of uptime, Ni
 
 ```bash
 ./scripts/host-status.sh
+./scripts/host-status.sh -r 30    # re-probe and redraw every 30s (Ctrl-C to quit)
 ```
 
 ## Common Tasks

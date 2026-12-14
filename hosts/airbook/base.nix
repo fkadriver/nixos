@@ -22,6 +22,15 @@
   config = {
     networking.hostName = "airbook";
 
+    # Standard-keyboard layout on the Apple internal keyboard. hid_apple swaps
+    # in-kernel (before keyd/XKB, so it works on X11 and Wayland alike):
+    #   swap_fn_leftctrl: bottom-left key is Ctrl, the next one is fn
+    #   swap_opt_cmd:     left of space reads Super/Alt like a PC (Ctrl Fn Super Alt)
+    boot.kernelParams = [
+      "hid_apple.swap_fn_leftctrl=1"
+      "hid_apple.swap_opt_cmd=1"
+    ];
+
     # Initial ~/git checkouts (clone-only; git-sync keeps them current).
     services.gitRepos = {
       enable = true;

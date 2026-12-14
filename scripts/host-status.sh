@@ -18,7 +18,9 @@
 # that VM is decommissioned as of 2026-09-26 and no longer reachable.
 #
 # Usage:
-#   ./scripts/host-status.sh
+#   ./scripts/host-status.sh [-r SECONDS | --refresh SECONDS]
+#
+#   -r, --refresh SECONDS   re-probe and redraw every SECONDS (Ctrl-C to quit)
 
 set -euo pipefail
 
@@ -39,10 +41,16 @@ is_non_nixos() {
 }
 SSH_OPTS=(-o ConnectTimeout=5 -o BatchMode=yes)
 
-for arg in "$@"; do
-    case "$arg" in
-        -h|--help) sed -n '2,13p' "$0" | sed 's/^# \?//'; exit 0 ;;
-        *) echo "Unknown argument: $arg" >&2; exit 2 ;;
+REFRESH=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -h|--help) sed -n '2,25p' "$0" | sed 's/^# \?//'; exit 0 ;;
+        -r|--refresh)
+            if [[ -z "${2:-}" || ! "$2" =~ ^[1-9][0-9]*$ ]]; then
+                echo "$1 needs a positive number of seconds" >&2; exit 2
+            fi
+            REFRESH="$2"; shift 2 ;;
+        *) echo "Unknown argument: $1" >&2; exit 2 ;;
     esac
 done
 
@@ -159,7 +167,19 @@ print_status_table() {
     done
 }
 
-echo "Probing hosts..."
-gather_status
-echo
-print_status_table
+if (( REFRESH > 0 )); then
+    trap 'echo; exit 0' INT
+    while true; do
+        gather_status
+        clear
+        print_status_table
+        echo
+        echo "Updated $(date '+%H:%M:%S'); refreshing every ${REFRESH}s (Ctrl-C to quit)"
+        sleep "$REFRESH"
+    done
+else
+    echo "Probing hosts..."
+    gather_status
+    echo
+    print_status_table
+fi

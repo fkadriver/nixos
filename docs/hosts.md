@@ -133,6 +133,7 @@ on 2026-11-26, last present in commit `2ef6a2e`)
 
 | | |
 |---|---|
+| Keyboard | Apple internal keyboard remapped to a standard layout via `hid_apple.swap_fn_leftctrl=1` (Ctrl in the bottom-left corner, fn next to it) and `swap_opt_cmd=1` (Super/Alt like a PC), set as kernel params in `hosts/airbook/base.nix` |
 | Desktop | Plasma 6 on Wayland (`laptop-kde`, as on latitude, which pulls in `daily-driver`); the default since 2026-11-26, previously the `airbook-kde` variant. `airbook-xfce` is the XFCE + Plank variant (`laptop-xfce`). Shared config is in `hosts/airbook/base.nix`, and both keep hostname `airbook` |
 | Dock / default apps | `airbook-xfce` only: Plank at the bottom, autohide, 48px (Firefox, Thunderbird, Ghostty, Thunar); a login script removes XFCE's stock bottom panel (matched by its plugin list), which would overlap it. Defaults: Firefox, Thunderbird, Ghostty, Thunar, Mousepad (text), Evince (PDF), Ristretto (images), mpv (audio/video). System-level defaults in `hosts/airbook/desktop.nix`; GUI changes saved per user take precedence |
 | WiFi | Broadcom BCM4360 via unfree/insecure `broadcom-sta` (`wl`); open drivers blacklisted |
