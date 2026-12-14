@@ -140,7 +140,7 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          (log01's agent 002 had default, docker-hosts, smart-monitor, netflow).
   6. [ ] OPNsense: the full list is in jen_acres-network
          docs/08_SECURITY_HARDENING.md ("OPNsense changes for the 2026-12-14 fleet
-         rebalance"). **Required:** change the Logging target hostname
+         rebalance"). **Done 2026-12-14:** changed the Logging target hostname
          log01.warthog-royal.ts.net → vm02.warthog-royal.ts.net. The old name no
          longer resolves, and syslogd only works on its cached address until it
          next restarts. Also rename the .22 host entry, and delete the pihole02
