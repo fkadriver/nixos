@@ -301,7 +301,7 @@ su - scott -c 'grep -q "Fleet SSH shortcuts" ~/.bashrc' || su - scott -c "cat >>
 
 # Fleet SSH shortcuts (matches modules/shell-aliases.nix in the nixos repo)
 alias nas01='tailscale ssh nas01'
-alias log01='tailscale ssh log01'
+alias vm02='tailscale ssh vm02'
 alias latitude='tailscale ssh latitude'
 alias vm01='tailscale ssh vm01'
 EOF
@@ -1045,7 +1045,7 @@ echo "=== [15/19] Tailscale self-heal timer ==="
 # failure; the restarted tailscaled hung creating tailscale0 while the hard
 # NFS mounts were wedged, and the 5-min restart killed every new instance
 # before it connected (266 starts) until a manual reboot. Now: broken only if
-# no peer (nas01, log01, vm01) answers; a tailscaled younger than 15 min is
+# no peer (nas01, vm02, vm01) answers; a tailscaled younger than 15 min is
 # left alone; 30 min with no peer reboots the box (at most every 6 h), since
 # it has no console and no LAN SSH. /pool and /mnt are also soft mounts now
 # (step 10).
@@ -1069,7 +1069,7 @@ install -m 0755 /dev/stdin /usr/local/bin/tailscale-selfheal.sh <<'SELFHEALEOF'
 set -u
 
 # Tailscale peers whose tailscaled answers TCP/22 (Tailscale SSH): nas01,
-# log01, vm01. Tailscale counts as broken only when NONE answer: nas01 alone
+# vm02 (was log01, same IP), vm01. Tailscale counts as broken only when NONE answer: nas01 alone
 # being down (2026-11-29: shut down for the UPS install) is not a Tailscale
 # problem, and restarting tailscaled for it is what started the 23h outage.
 NAS01_TS_IP=100.73.114.76
@@ -1337,7 +1337,7 @@ TMUXCONFEOF
 
 echo "=== [17/19] Shutdown listener (HA closet high-temp automation) ==="
 # Hand-reimplemented equivalent of modules/shutdown-listener.nix (nas01/vm01/
-# log01) since this host has no flake target. HA Green's Core container has
+# vm02) since this host has no flake target. HA Green's Core container has
 # no SSH client and sits on a different VLAN, so HA reaches this listener
 # over Tailscale instead - a plain HTTP POST with a bearer token triggers a
 # graceful poweroff. Unlike the NixOS hosts (firewalled per-interface via
@@ -1573,7 +1573,7 @@ echo "   Until that's done, borg-backup-idrive360.timer will fail every run -"
 echo "   check with: sudo systemctl status borg-backup-idrive360.service"
 echo ""
 echo "5. Assign this host's agent to the \"smart-monitor\" Wazuh group (needs"
-echo "   the manager, can't be scripted from here - on log01, wazuh-tailscale"
+echo "   the manager, can't be scripted from here - on vm01, wazuh-tailscale"
 echo "   repo, after step 2's enrollment above has registered the agent):"
 echo "     docker compose exec wazuh.manager /var/ossec/bin/manage_agents -l"
 echo "     docker compose exec wazuh.manager /var/ossec/bin/agent_groups -a -i <ID> -g smart-monitor -q"
@@ -1581,7 +1581,7 @@ echo "   Until that's done, the hourly wazuh-smart-status poll won't run -"
 echo "   real-time smartd alerts (rule 100818) work regardless, no group"
 echo "   assignment needed for those."
 echo ""
-echo "6. Shutdown listener token (same shared secret as nas01/vm01/log01's"
+echo "6. Shutdown listener token (same shared secret as nas01/vm01/vm02's"
 echo "   sops entry \"shutdown_listener_token\" - can't be scripted, it's a"
 echo "   secret):"
 echo "     echo -n '<token>' | sudo tee /opt/shutdown-listener/token"
