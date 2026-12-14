@@ -109,14 +109,15 @@ let
       };
 
       # ── Printer cameras (modules/camera-streams.nix) ──────────────────────
-      # Two Poly Studio P5 USB webcams. Fill in the device paths after
-      # plugging them in: ls -l /dev/v4l/by-id/ (or by-path/ if both report
-      # the same serial). Until then the streams just fail to open.
+      # Two Poly Studio P5 USB webcams (095d:9296), by serial so they keep
+      # their names whichever USB port they're in. Not yet mounted or aimed
+      # (2026-12-14); rename the streams (e.g. printer-front/printer-side)
+      # once it's clear which is which. 1080p MJPEG; they also do 1440p.
       services.cameraStreams = {
         enable = true;
         usbCameras = {
-          printer-front.device = "/dev/v4l/by-path/REPLACE-ME-cam1-video-index0";
-          printer-side.device  = "/dev/v4l/by-path/REPLACE-ME-cam2-video-index0";
+          cam-224203405.device = "/dev/v4l/by-id/usb-Polycom_Inc._Poly_Studio_P5_webcam_224203405-video-index0";
+          cam-214418849.device = "/dev/v4l/by-id/usb-Polycom_Inc._Poly_Studio_P5_webcam_214418849-video-index0";
         };
       };
 
