@@ -149,7 +149,8 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          log01.
   8. [x] (wired up 2026-12-14, 2f71167: streams cam-224203405 / cam-214418849,
          1080p MJPEG, both clean at ~21-23 fps at once on the shared USB 2.0 bus.
-         Still to do: mount/aim them, then rename the streams. Note: a cold
+         Still to do: print mounts, mount/aim them, then rename the streams.
+         214418849 has a broken base; fine once it's in a printed mount. Note: a cold
          /api/frame.jpeg snapshot returns the camera's garbled first frame (UVC
          start-up); take snapshots while a stream is running.) Plug in both Poly Studio P5 cams on vm02, `ls -l /dev/v4l/by-id/
          /dev/v4l/by-path/`, fill in `services.cameraStreams.usbCameras` in

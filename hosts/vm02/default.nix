@@ -116,7 +116,10 @@ let
       services.cameraStreams = {
         enable = true;
         usbCameras = {
+          # 224203405: intact.
           cam-224203405.device = "/dev/v4l/by-id/usb-Polycom_Inc._Poly_Studio_P5_webcam_224203405-video-index0";
+          # 214418849: broken base (stand), works fine; irrelevant once it sits
+          # in a printed mount (Scott, 2026-12-14).
           cam-214418849.device = "/dev/v4l/by-id/usb-Polycom_Inc._Poly_Studio_P5_webcam_214418849-video-index0";
         };
       };
