@@ -125,15 +125,16 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
   2. [x] (done 2026-12-14) On the manager, move groups `github-monitor` and `tailscale-monitor`
          from the log01 agent to vm01's (`agent_groups -a -i <id> -g <group>`);
          the commands they run now live on vm01.
-  3. [ ] Power off pihole02 for good, then remove it from the Tailscale admin
+  3. [x] (done 2026-12-14) Power off pihole02 for good, then remove it from the Tailscale admin
          console (vm02 is about to claim .11).
-  4. [ ] log01 → vm02: `sudo nixos-rebuild boot --flake .#vm02` on log01
+  4. [x] (done 2026-12-14; Tailscale name followed on its own, old volumes
+         removed) log01 → vm02: `sudo nixos-rebuild boot --flake .#vm02` on log01
          and reboot (boot, not switch: NetworkManager → static addressing
          mid-switch can drop the session), then `sudo tailscale set --hostname=vm02`, and rename the machine
          in the Tailscale admin console if it doesn't follow. Clean up the old
          stack there: `docker compose down` in ~/git/wazuh-tailscale, `docker
          volume rm` the wazuh-tailscale_* volumes, remove the checkout.
-  5. [ ] Wazuh agent rename: remove agent `log01` on the manager, `sudo rm
+  5. [x] (done 2026-12-14: vm02 = agent 013, log01/002 removed) Wazuh agent rename: remove agent `log01` on the manager, `sudo rm
          /var/ossec/etc/client.keys` on vm02, `systemctl restart
          wazuh-agent-enroll`; add vm02 to groups `docker-hosts`, `smart-monitor` and `netflow`
          (log01's agent 002 had default, docker-hosts, smart-monitor, netflow).
