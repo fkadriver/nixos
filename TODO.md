@@ -147,7 +147,11 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          and log01-2nd-NIC entries. NetFlow is by IP and needs no change.
   7. [ ] `deploy-piholes.sh pihole01` so it forwards syslog to vm02 instead of
          log01.
-  8. [ ] Plug in both Poly Studio P5 cams on vm02, `ls -l /dev/v4l/by-id/
+  8. [x] (wired up 2026-12-14, 2f71167: streams cam-224203405 / cam-214418849,
+         1080p MJPEG, both clean at ~21-23 fps at once on the shared USB 2.0 bus.
+         Still to do: mount/aim them, then rename the streams. Note: a cold
+         /api/frame.jpeg snapshot returns the camera's garbled first frame (UVC
+         start-up); take snapshots while a stream is running.) Plug in both Poly Studio P5 cams on vm02, `ls -l /dev/v4l/by-id/
          /dev/v4l/by-path/`, fill in `services.cameraStreams.usbCameras` in
          hosts/vm02/default.nix, rebuild, check https://vm02.warthog-royal.ts.net:8443/.
   9. [x] (done 2026-12-14, wazuh-tailscale 9867e65; re-run
