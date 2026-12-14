@@ -100,19 +100,19 @@ inputs.nixpkgs.lib.nixosSystem {
 
           # Log the whole session: to /tmp/nixos-install.log (copied into the
           # installed system as /var/log/nixos-install.log) and, best effort,
-          # live to log01's LAN syslog listener (TCP 514; it relays to the
+          # live to the LAN syslog bridge on vm02 (TCP 514; it relays to the
           # fleet collector), so a failed install leaves a trail even if the
           # ISO's RAM disk is gone. tee -p keeps the console going if the
           # remote stream dies. Override with INSTALL_LOG_HOST=<host|ip>, or
           # set it empty to skip the remote copy.
           INSTALL_LOG=/tmp/nixos-install.log
-          INSTALL_LOG_HOST="''${INSTALL_LOG_HOST-log01.servers.internal}"
+          INSTALL_LOG_HOST="''${INSTALL_LOG_HOST-192.168.10.22}"
           for _ in $(seq 1 15); do
             [ -z "$INSTALL_LOG_HOST" ] && break
             getent hosts "$INSTALL_LOG_HOST" >/dev/null && break
             sleep 2
           done
-          # Ship the log to log01 from a background follower: one TCP
+          # Ship the log to vm02 from a background follower: one TCP
           # connection, one RFC 3164 line per log line, `tail --pid` drains
           # the rest after this script exits. Not `logger -T` reading stdin
           # (held every line after the first) nor a socket fed from tee's
@@ -127,9 +127,10 @@ inputs.nixpkgs.lib.nixosSystem {
             done
           }
           : > "$INSTALL_LOG"
-          # Use the first address that accepts the connection: the name can
+          # Use the first address that accepts the connection: a name can
           # carry stale records (log01.servers.internal also returned a dead
-          # .23 on 2026-12-07), and /dev/tcp only tries the first one.
+          # .23 on 2026-12-07), and /dev/tcp only tries the first one. The
+          # default is vm02's static IP (log01's old address) for that reason.
           INSTALL_LOG_ADDR=""
           if [ -n "$INSTALL_LOG_HOST" ]; then
             for a in $(getent ahostsv4 "$INSTALL_LOG_HOST" | awk '{print $1}' | sort -u); do

@@ -45,7 +45,7 @@ let
     { configName = "latitude"; sshHost = "latitude"; }
     { configName = "vm01"; sshHost = "vm01"; }
     { configName = "nas01"; sshHost = "nas01"; }
-    { configName = "log01"; sshHost = "log01"; }
+    { configName = "vm02"; sshHost = "vm02"; }
     { configName = "OTworkstation"; sshHost = "otworkstation"; }
     { configName = "airbook"; sshHost = "airbook"; }
   ];
@@ -60,7 +60,7 @@ let
     latitude      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDTY8k385Vz7FaDpCM4M05OdubnKbtOUpbCdSf0f7bg3";
     vm01          = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEWhod+9/tSF4V9CW2+qnbRyuVtoLy/2qL6W4PxFcyUM";
     nas01         = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPIZPV9hUboOiTvvmg6KnrjxP1c9EfPMIKjwDJmEty3P";
-    log01         = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDKDdmgKpoK8Cc3ctJen+lDXVS9ja43h90bvuIKbo6K8";
+    vm02          = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDKDdmgKpoK8Cc3ctJen+lDXVS9ja43h90bvuIKbo6K8";
     OTworkstation = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAr1llFWqwi3IeqSWJ6iGDPdEbyba4HP2LorFdhcBm39";
     airbook       = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF8CkHpIt3pjpuP/uP0da24n43sItn7nYb81v34xVucY";
   };

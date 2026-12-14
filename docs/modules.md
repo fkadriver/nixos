@@ -6,10 +6,10 @@ This document provides a high-level overview of all available modules in this re
 
 | Module | Description |
 |--------|-------------|
-| `common.nix` | Server-safe base configuration with CLI tools, tmux, git, docker, direnv, auditd, rsyslog forwarding to log01, logrotate (7-day). Imports `tailscale.nix` and `shell-aliases.nix` |
+| `common.nix` | Server-safe base configuration with CLI tools, tmux, git, docker, direnv, auditd, rsyslog forwarding to the nas01 collector, logrotate (7-day). Imports `tailscale.nix` and `shell-aliases.nix` |
 | `user-scott.nix` | User account configuration (wheel, networkmanager, docker groups). Passwordless sudo for `nixos-rebuild`, `nix`, `tailscale`, `borg`, `reboot` and `systemctl` — except `systemctl poweroff/halt/kexec`, which stay password-gated like shutdown/poweroff |
 | `no-root-login.nix` | Imported by `user-scott.nix`, so on every installed host: root's password is locked (no console login or `su`) and sshd has `PermitRootLogin no`. latitude and vm01 re-allow key-only root from loopback for `nixos-rebuild --build-host localhost`. Tailscale SSH denies root by tailnet policy. Recovery when emergency mode can't open a shell: older generation, boot-menu editor, or the installer stick |
-| `shell-aliases.nix` | System-wide shell aliases (`nas01`, `slap`, `log01`, `gpc`, rebuild commands), plus the `git-sync` command (`scripts/git-sync.sh`: pull every repo under `~/git` and print a report, then three-way merge each Claude Code project memory (`~/.claude/projects/*/memory`) with the private `claude-memory` repo (`~/.claude/shared-memory/projects/`); also installed on airbook-darwin and, via `setup.sh`, sands-bak01). Fleet-management aliases (`nix-sync`, `fw-check`, `host-status`, `deploy-piholes`) live in `daily-driver.nix` / `deploy-pihole.nix` instead — see those entries |
+| `shell-aliases.nix` | System-wide shell aliases (`nas01`, `slap`, `vm02`, `gpc`, rebuild commands), plus the `git-sync` command (`scripts/git-sync.sh`: pull every repo under `~/git` and print a report, then three-way merge each Claude Code project memory (`~/.claude/projects/*/memory`) with the private `claude-memory` repo (`~/.claude/shared-memory/projects/`); also installed on airbook-darwin and, via `setup.sh`, sands-bak01). Fleet-management aliases (`nix-sync`, `fw-check`, `host-status`, `deploy-piholes`) live in `daily-driver.nix` / `deploy-pihole.nix` instead — see those entries |
 
 ## Desktop Environment Modules
 
@@ -24,7 +24,11 @@ This document provides a high-level overview of all available modules in this re
 
 | Module | Description |
 |--------|-------------|
-| `pihole.nix` | Pi-hole FTL + web UI, slim base config (replaces `common` for Pi hosts): tailscale, shell-aliases, git, vim, curl, wget, htop, tmux, starship, rsyslog forwarding to log01. Manages sops secrets for the admin password hash. DNS query logs (`/var/log/pihole/pihole.log`) are tailed in real time via rsyslog `imfile` (inotify mode) and streamed to log01 via TCP. FTL process logs (startup, errors) are sent to syslog via `misc.syslog = true`. |
+| `pihole.nix` | Pi-hole FTL + web UI on any host: Hagezi lists, Bitwarden web password, revServers to OPNsense, Tailscale Serve for the UI, resolved stub off. Needs `bitwarden.nix` and `tailscale.nix` from the host (vm02 gets them via its own imports / `common.nix`) |
+| `pihole-pi.nix` | Raspberry Pi pihole base (pihole01): imports `pihole.nix`, plus the kernel lock (`pihole.lockedKernelVersion`), cross-compile overlays, slim package set in place of `common.nix`, Pi initrd module list, rsyslog forwarding of syslog + DNS queries to the vm02 syslog bridge |
+| `wazuh-server.nix` | `services.wazuhServer.enable`: the wazuh-tailscale Docker Compose stack (tailnet node `wazuh`), its Bitwarden secrets, DNS-enrich and 60-day log-retention timers, `wazuh-github-ci-status`/`wazuh-tailscale-health` in `/usr/local/bin`. On vm01. Move it with `scripts/migrate-wazuh.sh` |
+| `syslog-bridge.nix` | `services.syslogBridge.enable`: LAN rsyslog receiver (UDP/TCP 514) filing to `/var/log/remote/<host>/<program>.log` and relaying to the nas01 collector, goflow2 NetFlow (UDP 2055), logrotate. On vm02 |
+| `camera-streams.nix` | `services.cameraStreams`: go2rtc with USB (UVC) webcams as MJPEG v4l2 streams, Tailscale Serve on :8443. On vm02 (printer cams) |
 | `deploy-pihole.nix` | Adds the `deploy-piholes` alias (`scripts/deploy-piholes.sh`) and pins the piholes' SSH host keys in `/etc/ssh/ssh_known_hosts` for the script's plain ssh/`--target-host` calls (update after a pihole reinstall). Imported only by `hosts/latitude` and `hosts/vm01` — the two machines actually used to build/deploy Pi-hole updates (vm01 is the aarch64 cross-build host, see `pi-builder.nix`/`distributed-builds.nix`) |
 
 ## Networking Modules
@@ -71,7 +75,7 @@ This document provides a high-level overview of all available modules in this re
 | `iphone.nix` | iPhone integration (photo sync, file transfer, device management) |
 | `printing.nix` | CUPS printing with Canon LBP162 and Avahi autodiscovery |
 | `nut-server.nix` | NUT server for the closet UPS (CyberPower, USB) — upsd on Tailscale port 3493, upsmon primary (DEADTIME 90 s), driver watchdog every 15 s. Enabled on vm01 (moved back from nas01 2026-12-03 after repeated USB stale-driver errors there) with `stayUp`: on low battery vm01 doesn't shut down; `ups-endgame` waits for nas01 to go quiet, has the UPS cut and restore its outlets (`shutdown.return`), then restarts NUT once mains is back  `wakeAfter`: Wake-on-LAN magic packets (vm01 → log01, sands-bak01) once the UPS has been on mains for 2 min, as a fallback when the outlets didn't cycle (2026-12-04). |
-| `nut-client.nix` | NUT upsmon secondary (DEADTIME 90 s) for hosts on the closet UPS (nas01, log01); connects to vm01's Tailscale IP with the sops `nut/secondary_password`. sands-bak01 (Ubuntu) gets the same via `hosts/sands-bak01/setup.sh` step 18. OPNsense is deliberately not a client (since 2026-12-03; it rides out outages) |
+| `nut-client.nix` | NUT upsmon secondary (DEADTIME 90 s) for hosts on the closet UPS (nas01, vm02); connects to vm01's Tailscale IP with the sops `nut/secondary_password`. sands-bak01 (Ubuntu) gets the same via `hosts/sands-bak01/setup.sh` step 18. OPNsense is deliberately not a client (since 2026-12-03; it rides out outages) |
 | `opnsense-backup.nix` | Nightly (00:30) pull of OPNsense's `/conf/config.xml` over Tailscale SSH into `/pool/opnsense-backups` (root-only, unredacted so it restores; keeps 90 changed versions; IDrive takes it off-site). Logs as `opnsense-backup`. nas01 |
 | `closet-display.nix` | Kiosk on tty1: a password-less `kiosk` system user runs cage + Chromium `--kiosk` showing HA's `dashboard-closet` (`http://ha01.iot.internal/...`, direct LAN, not Tailscale). HA logs it in via a trusted_networks provider limited to the host's LAN IP and a non-admin user (homeassist repo). Sets the default target to graphical. vm01 (its laptop panel, 2026-12-04) |
 
@@ -132,7 +136,7 @@ Some modules provide custom options:
 - `my.fonts.viewer` - Font management tools
 
 ### common.nix
-- `logging.forwardToLog01` (bool, default `true`) — enable rsyslog TCP forwarding to `log01.warthog-royal.ts.net:514`. Set to `false` on log01 itself to prevent loops.
+- `logging.forwardSyslog` (bool, default `true`) — enable rsyslog TCP forwarding to the fleet collector `syslog.warthog-royal.ts.net:5515`.
 
 ### borg-backup.nix
 - Repository path, backup paths, exclusions

@@ -20,10 +20,10 @@
 
 set -euo pipefail
 
-HOST=${1:?usage: $0 <pihole01|pihole02> <card-device, e.g. /dev/mmcblk0>}
-DEV=${2:?usage: $0 <pihole01|pihole02> <card-device, e.g. /dev/mmcblk0>}
+HOST=${1:?usage: $0 <pihole01> <card-device, e.g. /dev/mmcblk0>}
+DEV=${2:?usage: $0 <pihole01> <card-device, e.g. /dev/mmcblk0>}
 
-case "$HOST" in pihole01|pihole02) ;; *) echo "Unknown host: $HOST" >&2; exit 1 ;; esac
+case "$HOST" in pihole01) ;; *) echo "Unknown host: $HOST" >&2; exit 1 ;; esac
 
 [[ -b "$DEV" ]] || { echo "$DEV is not a block device" >&2; exit 1; }
 # mmcblk0 -> mmcblk0p2, sdb -> sdb2

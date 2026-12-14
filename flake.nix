@@ -72,7 +72,7 @@
         OTworkstation = ./hosts/OTworkstation/hardware.nix;
         vm01 = ./hosts/vm01/hardware-configuration.nix;
         nas01 = ./hosts/nas01/hardware.nix;
-        log01 = ./hosts/log01/hardware.nix;
+        vm02 = ./hosts/vm02/hardware.nix;
       };
       mkBootstrap = name: hardware: inputs.nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
@@ -117,21 +117,20 @@
         airbook = import ./hosts/airbook flakeContext;
         airbook-xfce = import ./hosts/airbook/xfce.nix flakeContext;
         vm01 = import ./hosts/vm01 flakeContext;
-        log01 = import ./hosts/log01 flakeContext;
+        vm02 = import ./hosts/vm02 flakeContext;
         nas01 = import ./hosts/nas01 flakeContext;
         pihole01 = import ./hosts/pihole01 flakeContext;
-        pihole02 = import ./hosts/pihole02 flakeContext;
         installer = import ./hosts/installer flakeContext;
       } // bootstrapConfigurations;
 
       # Disko-only configurations used by the installer for disk partitioning.
-      # Kept separate from nixosConfigurations so low-RAM hosts (e.g. log01)
+      # Kept separate from nixosConfigurations so low-RAM hosts (e.g. vm02)
       # don't need the disko Rust closure in their installed system.
       diskoConfigurations = {
         # .config gives disko the evaluated attrset it needs (cfg.disko.devices).
         # Passing the raw nixosSystem result fails because it has .config/.options
         # at the top level, not .disko.
-        log01 = (inputs.nixpkgs.lib.nixosSystem {
+        vm02 = (inputs.nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
           modules = [
             inputs.disko.nixosModules.disko

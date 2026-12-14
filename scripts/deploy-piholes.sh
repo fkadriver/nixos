@@ -1,37 +1,35 @@
 #!/usr/bin/env bash
-# Deploy NixOS updates to pihole02 and pihole01 sequentially (pihole02 first).
-# Verifies each Pi is healthy before moving to the next.
+# Deploy NixOS updates to the Raspberry Pi pihole (pihole01) and verify it's
+# healthy afterwards.
 #
-# pihole02 is HOSTS-ONLY for now (see HOSTS_ONLY below): its micro-USB power
-# connector is damaged, so it only gets /etc/hosts (local DNS records) pushed
-# live — no rebuild, no reboot — until it's replaced with a Pi 4 (TODO.md §2).
-# A pushed hosts file lasts until pihole02's next reboot, which falls back to
-# the hosts of its last full deploy; every run of this script re-pushes it.
+# The backup DNS server is vm02 (192.168.10.11), an ordinary x86 host rebuilt
+# with nixos-rebuild like the rest of the fleet, not by this script. It took
+# over from the Pi 3B pihole02 (damaged power connector) in 2026-12, so DNS
+# stays up while pihole01 reboots here. HOSTS_ONLY below is kept, empty, for
+# a Pi that may only get /etc/hosts pushed (no rebuild/reboot) unless --full.
 #
 # Build host selection (in order of preference):
 #   1. vm01   — always-on server, preferred when available
 #   2. localhost — latitude loopback sshd (requires latitude rebuild)
 #
 # Usage:
-#   ./scripts/deploy-piholes.sh                        # deploy both; logs to /tmp/pihole-update_<ts>.log
+#   ./scripts/deploy-piholes.sh                        # deploy all Pis; logs to /tmp/pihole-update_<ts>.log
 #   ./scripts/deploy-piholes.sh pihole01               # deploy only pihole01; logs to /tmp/pihole01-update_<ts>.log
-#   ./scripts/deploy-piholes.sh pihole02               # deploy only pihole02
 #   ./scripts/deploy-piholes.sh --build-host vm01
 #   ./scripts/deploy-piholes.sh pihole01 --build-host localhost
 #   ./scripts/deploy-piholes.sh --verbose              # also show full nix build logs on screen
 #   ./scripts/deploy-piholes.sh --quiet                # no log file, minimal screen output
 #   ./scripts/deploy-piholes.sh --check-version        # check if a newer version exists on GitHub
-#   ./scripts/deploy-piholes.sh pihole02 --full        # full rebuild+reboot even for a HOSTS_ONLY Pi
+#   ./scripts/deploy-piholes.sh pihole01 --full        # full rebuild+reboot even for a HOSTS_ONLY Pi
 #
-#   ./scripts/deploy-piholes.sh --build-image                  # build SD images for both Pis
+#   ./scripts/deploy-piholes.sh --build-image                  # build SD images for all Pis
 #   ./scripts/deploy-piholes.sh pihole01 --build-image          # build SD image for pihole01 only
-#   ./scripts/deploy-piholes.sh pihole02 --build-image --verbose
 #   (image builds run locally via QEMU binfmt emulation — no --build-host/target-host involved;
 #    see docs/pihole-deployment.md Phase 1)
 
 set -euo pipefail
 
-SCRIPT_VERSION="1.7.0"
+SCRIPT_VERSION="1.8.0"
 SCRIPT_URL="https://raw.githubusercontent.com/fkadriver/nixos/main/scripts/deploy-piholes.sh"
 
 RED='\033[0;31m'
@@ -48,10 +46,8 @@ FULL=false
 # Must match pihole.lockedKernelVersion in each host's default.nix.
 # Update both together when intentionally upgrading the kernel.
 # pihole01 = Pi 4B (nixos-raspberrypi kernel, prebuilt in its cachix)
-# pihole02 = Pi 3B (nixos-hardware kernel)
 declare -A LOCKED_KERNEL_VERSIONS
 LOCKED_KERNEL_VERSIONS[pihole01]="6.18.59-unstable_20261026"
-LOCKED_KERNEL_VERSIONS[pihole02]="6.18.50-stable_20260911"
 
 # Machines that should each have a local copy of built SD images.
 # After a successful --build-image, the resulting .img is rsynced to every
@@ -60,22 +56,18 @@ IMAGE_SYNC_HOSTS=("latitude" "vm01")
 
 declare -A PI_DNS
 PI_DNS[pihole01]="192.168.10.10"
-PI_DNS[pihole02]="192.168.10.11"
 
 declare -A PI_DNS_RETRIES
 PI_DNS_RETRIES[pihole01]=5
-PI_DNS_RETRIES[pihole02]=15
 
 # Pis that only get their /etc/hosts pushed (no rebuild/reboot) unless --full.
-# pihole02: damaged power connector, browns out under load — 2026-11-18 it
-# died mid-deploy. Remove once it's replaced (TODO.md §2).
+# Empty since the Pi 3B pihole02 was retired (2026-12).
 declare -A HOSTS_ONLY
-HOSTS_ONLY[pihole02]=true
 
-# pihole02 goes first: it is the canary (only while it gets full deploys). If a change breaks boot (e.g. the
-# systemd stage-1 initrd switch in aaf668a), the deploy stops there and
-# pihole01 — the primary DNS server — keeps serving untouched.
-PIHOLES=("pihole02" "pihole01")
+# Deployed in this order. With pihole02 gone there is no Pi canary any more:
+# test risky boot changes on pihole01's spare card, or with
+# `nixos-rebuild test` before a reboot.
+PIHOLES=("pihole01")
 
 log()  { $QUIET || echo -e "${BLUE}[$(date +%H:%M:%S)]${NC} $*"; }
 ok()   { $QUIET || echo -e "${GREEN}  ✓${NC} $*"; }
@@ -111,7 +103,7 @@ while [[ $# -gt 0 ]]; do
         --check-version) check_new_version; exit 0 ;;
         --full) FULL=true; shift ;;
         -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \?//'; exit 0 ;;
-        pihole01|pihole02) TARGET+=("$1"); shift ;;
+        pihole01) TARGET+=("$1"); shift ;;
         *) echo "Unknown argument: $1"; exit 1 ;;
     esac
 done
@@ -296,19 +288,19 @@ verify_pi() {
     return 0
 }
 
-# Non-fatal: syslog forwarding to log01. A wedged rsyslog disk queue doesn't
+# Non-fatal: syslog forwarding to the syslog bridge (vm02, was log01). A wedged rsyslog disk queue doesn't
 # stop DNS, so the checks above passed on 2026-11-28 while pihole01 had been
 # forwarding nothing for ~30h (rsyslog 8.2610's segmentedDisk engine couldn't
 # read back its own segment, then refused to start next to the leftover
 # files). Checks the syslog unit, its journal (current run) for disk-queue
-# errors, and that a test line actually lands on log01. Recovery steps:
+# errors, and that a test line actually lands on vm02. Recovery steps:
 # the queue.diskQueueType comment in modules/common.nix.
 verify_syslog() {
     local name=$1
     local ssh_target="scott@${name}"
 
     if ! ssh "$ssh_target" "systemctl is-active --quiet syslog" 2>/dev/null; then
-        warn "syslog (rsyslog) is not active on ${name} - nothing is forwarded to log01"
+        warn "syslog (rsyslog) is not active on ${name} - nothing is forwarded to vm02"
         return 0
     fi
 
@@ -323,7 +315,7 @@ verify_syslog() {
         $QUIET || printf '%s\n' "$qerr" | cut -c1-300 | sed 's/^/      /'
     fi
 
-    # Test line → /var/log/remote/<host>/deploy-check.log on log01 (scott is
+    # Test line → /var/log/remote/<host>/deploy-check.log on vm02 (scott is
     # in adm there, which can read it). Retry for up to 30s: the action queue
     # may still be reconnecting right after boot.
     local token="deploy-check $(date +%s)-$$"
@@ -333,12 +325,12 @@ verify_syslog() {
     fi
     for i in $(seq 1 6); do
         sleep 5
-        if tailscale ssh log01 "grep -qsF '${token}' /var/log/remote/${name}/deploy-check.log" 2>/dev/null; then
-            ok "Syslog forwarding to log01 works"
+        if tailscale ssh vm02 "grep -qsF '${token}' /var/log/remote/${name}/deploy-check.log" 2>/dev/null; then
+            ok "Syslog forwarding to vm02 works"
             return 0
         fi
     done
-    warn "test syslog line from ${name} did not reach log01 within 30s - check forwarding"
+    warn "test syslog line from ${name} did not reach vm02 within 30s - check forwarding"
     return 0
 }
 

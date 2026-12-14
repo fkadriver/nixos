@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 sudo nixos-rebuild switch --flake .#<hostname>
 
 # Available NixOS hostnames: latitude, latitude-xfce,
-# latitude-minimal, airbook, airbook-xfce, OTworkstation, vm01, nas01, log01, pihole01, pihole02
+# latitude-minimal, airbook, airbook-xfce, OTworkstation, vm01, nas01, vm02, pihole01
 # Note: latitude-kde merged into latitude; latitude-minimal kept as fallback
 # Variants share a hostname (airbook/airbook-xfce, latitude/latitude-xfce), so
 # check which one is running before rebuilding: cat /etc/nixos-flake-attr
@@ -140,9 +140,10 @@ Each host has a base configuration in `hosts/<hostname>/default.nix` with option
 - **latitude** - Dell Latitude 7480 laptop (default: Borg backup + 3D printing)
 - **airbook** - MacBook Air 7,2 back on NixOS after a forced macOS Tahoe upgrade (2026-11-20); Broadcom `wl` driver; uses the airbook-darwin Syncthing device name (kept from its macOS days). Default is KDE Plasma 6 (since 2026-11-26, previously the `airbook-kde` variant); `airbook-xfce` is the XFCE + Plank variant; shared config lives in `hosts/airbook/base.nix`. The old nix-darwin `airbook-darwin` config was deleted on 2026-11-26 (last present in commit `2ef6a2e`); its borg repo `/pool/borg/airbook-darwin` stays on nas01 as a cold copy that can be deleted if space runs low
 - **OTworkstation** - Dell Latitude 5480 (OT lab VM workstation, XFCE minimal, VMware + VirtualBox)
-- **vm01** - Dell Latitude E7270 (Service Tag: 7NYTSF2, Immich app + Postgres — library data lives on nas01 via NFS)
+- **vm01** - Dell Latitude E7270 (Service Tag: 7NYTSF2, Immich app + Postgres — library data lives on nas01 via NFS; Wazuh server stack since 2026-12, `modules/wazuh-server.nix`)
 - **nas01** - NAS server (ZFS raidz1 pool, NFS incl. Immich library export, Borg backup server, Syncthing hub, IDrive360 in Docker; converted from Ubuntu — see docs/nas01.md)
-- **log01** - Shuttle Zingbox GL014G128W10, 128GB SSD (syslog collector — rsyslog UDP/TCP 514)
+- **vm02** - Shuttle Zingbox GL014G128W10, 128GB SSD; was log01 until 2026-12. General-purpose service host: backup Pi-hole on 192.168.10.11 (replaced the Pi 3B pihole02), LAN syslog bridge + goflow2 (`modules/syslog-bridge.nix`, kept log01's 192.168.10.22), go2rtc for the 3D printer's two Poly Studio cams (`modules/camera-streams.nix`)
+- **pihole01** - Raspberry Pi 4B, primary Pi-hole (`modules/pihole-pi.nix` adds the Pi-only bits to `modules/pihole.nix`); deployed with `scripts/deploy-piholes.sh`
 - **installer** - Bootable ISO with automated installation script
 
 ## Secrets Management with sops-nix

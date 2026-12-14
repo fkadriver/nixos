@@ -102,7 +102,7 @@ airbook, and so on. It uses `~/.config/sops/age/keys.txt` if that exists
 `/var/lib/sops-nix/key.txt` once with `sudo` (password prompt) and passes it
 to sops through `SOPS_AGE_KEY`, never writing it to disk. Every enrolled host
 is a `secrets.yaml` recipient, so any of them can add a new one. Hosts without
-`python3` (vm01, nas01, log01) re-run the script under `nix shell`. It refuses
+`python3` (vm01, nas01, vm02) re-run the script under `nix shell`. It refuses
 to run on the target host itself.
 
 It:
@@ -112,7 +112,7 @@ It:
 3. commits and pushes (asks first unless `--yes`)
 4. if the host runs the Wazuh agent and has no `/var/ossec` yet (a fresh
    install), removes any agent with the same name from the Wazuh manager
-   (a container on log01). Otherwise the new install's `wazuh-agent-enroll`
+   (a container on vm01). Otherwise the new install's `wazuh-agent-enroll`
    loops on "Duplicate agent name". If the host already has a Wazuh install,
    the script never removes anything. It only warns and prints the remove
    command when the manager shows that agent as not Active.
@@ -145,9 +145,9 @@ script refuses latitude's full build (use `--no-build` to enroll keys only).
 
 - **Installer (ISO):** the helper logs its whole session to
   `/tmp/nixos-install.log`, copies it into the new system as
-  `/var/log/nixos-install.log`, and streams it live to log01's LAN syslog
-  listener (`log01.servers.internal:514`, tag `nixos-install`, filed under
-  `/var/log/remote/nixos-installer/` on log01). The remote copy is best effort:
+  `/var/log/nixos-install.log`, and streams it live to vm02's LAN syslog
+  bridge (`192.168.10.22:514`, tag `nixos-install`, filed under
+  `/var/log/remote/nixos-installer/` on vm02). The remote copy is best effort:
   if the name doesn't resolve within ~30 s it's skipped. Override with
   `INSTALL_LOG_HOST=<host|ip> /etc/nixos-install-helper.sh`.
 - **Bootstrap and full build:** `bootstrap-autobuild` writes to the journal

@@ -24,10 +24,9 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.vm
 | `latitude-minimal` | Dell Latitude 7480 | XFCE | Testing |
 | `OTworkstation` | Dell Latitude 5480 | XFCE | OT lab VM workstation |
 | `vm01` | Dell Latitude E7270 | Headless | Immich app + Postgres |
-| `log01` | Shuttle Zingbox GL014G128W10 | Headless | Centralized syslog collector |
+| `vm02` | Shuttle Zingbox GL014G128W10 | Headless | Backup DNS, LAN syslog bridge, printer cameras (was log01) |
 | `nas01` | Dell PowerEdge T330 | Headless | NAS / Borg backup hub / Immich data (NFS) |
 | `pihole01` | Raspberry Pi 4B | Headless | Primary Pi-hole DNS |
-| `pihole02` | Raspberry Pi 3B | Headless | Secondary Pi-hole DNS |
 | `installer` | N/A | N/A | Bootable installation ISO |
 | `airbook` | MacBook Air 7,2 | KDE Plasma | Daily driver (NixOS again, 2026-11) |
 | `airbook-xfce` | MacBook Air 7,2 | XFCE | Lighter variant (Plank dock) |
@@ -44,9 +43,8 @@ See [docs/hosts.md](docs/hosts.md) for detailed host documentation.
 │   ├── OTworkstation/    # Dell Latitude 5480 (OT lab VM workstation)
 │   ├── vm01/             # Immich app + Postgres
 │   ├── nas01/            # NAS / Borg backup hub / Immich data (NFS)
-│   ├── log01/            # Centralized syslog collector
+│   ├── vm02/             # Backup DNS, syslog bridge, printer cams (ex-log01)
 │   ├── pihole01/         # Primary Pi-hole DNS (RPi 4B)
-│   ├── pihole02/         # Secondary Pi-hole DNS (RPi 3B)
 │   ├── airbook/          # MacBook Air 7,2 NixOS (KDE; xfce.nix variant)
 │   └── installer/        # Installation ISO
 ├── modules/               # Auto-discovered NixOS modules
@@ -139,7 +137,7 @@ See [docs/bitwarden-secrets-setup.md](docs/bitwarden-secrets-setup.md) for compr
 
 ### deploy-piholes.sh
 
-Deploys NixOS updates to pihole02 then pihole01 sequentially (pihole02 is the canary), verifying DNS health after each reboot.
+Deploys NixOS updates to the Raspberry Pi pihole (pihole01), verifying DNS health after the reboot. The backup DNS server, vm02, is rebuilt like any other host.
 
 ```bash
 ./scripts/deploy-piholes.sh                        # deploy both; log → /tmp/pihole-update_<ts>.log
@@ -154,7 +152,7 @@ All output is tee'd to a timestamped log in `/tmp/` by default. Use `--quiet` to
 
 ### check-fw-updates.sh
 
-Checks firmware updates (via fwupd) on every host with the fwupd module enabled — latitude, OTworkstation, vm01, nas01, log01 — and prompts to apply them. Remote hosts are checked over an interactive SSH session so sudo password prompts and fwupdmgr's per-device confirmations work.
+Checks firmware updates (via fwupd) on every host with the fwupd module enabled — latitude, OTworkstation, vm01, nas01, vm02 — and prompts to apply them. Remote hosts are checked over an interactive SSH session so sudo password prompts and fwupdmgr's per-device confirmations work.
 
 ```bash
 ./scripts/check-fw-updates.sh          # check each host, prompt before applying
@@ -163,7 +161,7 @@ Checks firmware updates (via fwupd) on every host with the fwupd module enabled 
 
 ### host-status.sh
 
-Queries every NixOS host over SSH (in parallel) and prints a table of uptime, NixOS version, current generation + build date, kernel version, and root filesystem usage. Covers latitude, airbook, otworkstation, vm01, nas01, log01, pihole01, pihole02 and sands-bak01.
+Queries every NixOS host over SSH (in parallel) and prints a table of uptime, NixOS version, current generation + build date, kernel version, and root filesystem usage. Covers latitude, airbook, otworkstation, vm01, nas01, vm02, pihole01 and sands-bak01.
 
 ```bash
 ./scripts/host-status.sh
@@ -194,12 +192,12 @@ sudo systemctl start borgbackup-job-system  # Manual backup
 sudo systemctl status borgbackup-job-system # Check status
 ```
 
-### Centralized Logging (log01)
+### Centralized Logging
 
-All hosts (except log01 itself) forward syslog to `log01` via rsyslog TCP on port 514. Logs are stored at `/var/log/remote/<hostname>/<program>.log` with 30-day retention. Pi-hole DNS query logs (FTL) are included via `misc.syslog = true`.
+Every NixOS host forwards syslog to the fleet collector on nas01 (`syslog.warthog-royal.ts.net:5515`). Devices that can't reach it (OPNsense, pihole01, the installer) send to the LAN syslog bridge on vm02 (UDP/TCP 514), which files them at `/var/log/remote/<hostname>/<program>.log` for Wazuh and relays them to nas01. The Wazuh server runs on vm01.
 
 ```bash
-# View logs from a specific host on log01
+# View logs from a specific host on vm02
 tail -f /var/log/remote/<hostname>/pihole-FTL.log
 
 # Check rsyslog forwarding status on any host

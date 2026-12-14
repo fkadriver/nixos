@@ -1,4 +1,4 @@
-# Hardware configuration for Shuttle Zingbox GL014G128W10
+# Hardware configuration for vm02 (ex-log01): Shuttle Zingbox GL014G128W10
 # CPU: Intel Celeron (Jasper Lake / similar low-power)
 # Storage: 128GB SSD (SATA or eMMC depending on unit)
 # Disk partitioning is handled by disko (see disko-config.nix)

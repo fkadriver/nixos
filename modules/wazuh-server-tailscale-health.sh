@@ -45,10 +45,11 @@ KEY_EXPIRY_WARN_DAYS=14
 # status=infra_offline (alerted, rule 100705). Everything else (laptops,
 # phones) stays unalerted. Added 2026-11-30 after sands-bak01 sat off the
 # tailnet for 23h unnoticed: its Wazuh agent kept reporting over the LAN, so
-# the server-disconnect rule (101100) never fired either. log01 runs this
-# check, so it isn't a peer here; its own outage shows as the HA heartbeat
-# going quiet.
-INFRA_HOSTS=" nas01 vm01 sands-bak01 OPNsense pihole01 pihole02 ha01 "
+# the server-disconnect rule (101100) never fired either. The Wazuh server
+# host (vm01 since 2026-12, log01 before) runs this check, so it isn't a peer
+# here; its own outage shows as the HA heartbeat going quiet. vm02 replaced
+# log01 and is also the backup DNS (pihole02, the Pi 3B, was retired).
+INFRA_HOSTS=" nas01 vm02 sands-bak01 OPNsense pihole01 ha01 "
 INFRA_OFFLINE_MIN=60
 
 echo "$STATUS" | jq -r '.Peer[] | [.HostName, .Online, (.KeyExpiry // "never"), (.LastSeen // "never"), .OS] | @tsv' |

@@ -55,7 +55,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 FLAKE_URL="github:fkadriver/nixos"
 SEED_SIZE=$((4 * 1024 * 1024))   # must match hosts/installer/default.nix
-WAZUH_HOST=log01
+WAZUH_HOST=vm01
 export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
 
 say()  { echo -e "\033[0;34m==> $*\033[0m"; }

@@ -11,7 +11,6 @@ let
   # `tailscale status --json | jq '.Peer[] | select(.HostName=="pihole0X") | .sshHostKeys'`).
   piholeHostKeys = {
     pihole01 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP6NdhXcnWcan4fmNji2Ig+0q2AGBEsQq/0F6CTTA3k4";
-    pihole02 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBAKmCm/NKAhcHaMRb4aMLYi9CEifvx/Ju1j07PnGAkv";
   };
 in
 {

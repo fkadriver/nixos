@@ -40,8 +40,7 @@ let
             backup   = "tailscale ssh sands-bak01";
             vm01     = "tailscale ssh vm01";
             pihole01 = "tailscale ssh pihole01";
-            pihole02 = "tailscale ssh pihole02";
-            log01    = "tailscale ssh log01";
+            vm02     = "tailscale ssh vm02";
             otworkstation = "tailscale ssh OTworkstation";
             ot       = "tailscale ssh OTworkstation";
             ha       = "ssh -p 2222 -i ~/.ssh/id_ed25519_legacy scott@192.168.21.21";  # HA SSH add-on; see shell-aliases.nix

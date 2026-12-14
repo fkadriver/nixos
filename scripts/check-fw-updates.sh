@@ -21,7 +21,7 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-HOSTS=(latitude otworkstation vm01 nas01 log01)
+HOSTS=(latitude otworkstation vm01 nas01 vm02)
 
 # SSH hostname per host (only needed where it differs from the lowercase name)
 declare -A SSH_HOST=(

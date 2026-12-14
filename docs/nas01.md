@@ -336,9 +336,9 @@ on the network and Tailscale.
 
 **Shut down by hand, in this order:**
 1. sands-bak01 and vm01 (the NFS clients)
-2. log01
+2. vm02
 3. nas01
-4. pihole01 / pihole02
+4. pihole01
 5. network gear (switch/APs, OPNsense, modem)
 6. UPS
 
@@ -351,14 +351,14 @@ returns, skipping the order below.
 1. **UPS, then modem → OPNsense → switch / APs.** Wait for working
    internet: Tailscale needs it to reconnect cleanly, and sands-bak01's NFS
    mounts and every NUT client use nas01's Tailscale IP.
-2. **pihole01 / pihole02**, so DNS is up before the servers start
-   resolving names.
+2. **pihole01** (and vm02, the backup DNS, if convenient), so DNS is up
+   before the servers start resolving names.
 3. **nas01, and wait until it is fully up.** The T330 POST takes a few
    minutes. Ready means `zpool status` shows ONLINE, NFS is exporting
    (`showmount -e` or a real client), and `upsd` is running so the NUT
    clients can connect.
-4. **log01** (any time; first means it captures everyone's boot logs; the
-   other hosts' rsyslog disk queues hold logs until it is back).
+4. **vm02** (any time; it is the backup DNS and OPNsense/pihole01's syslog
+   bridge, whose senders queue logs until it is back).
 5. **vm01 and sands-bak01, last.** vm01's Immich library is NFS from
    `/pool/photos`. sands-bak01's IDrive360 backup sources `/pool` and `/mnt`
    are NFS automounts from nas01. Its `idrive360-clear-stall.timer` runs
@@ -372,7 +372,7 @@ returns, skipping the order below.
 - Borg repos show `STALE` until the next nightly completes.
 - IDrive360 may trigger Wazuh rule 100415 once (no job log for 3h), and the
   missed 01:00 nightly re-runs ("run missed schedule" is on).
-- Wazuh alerts are held until log01 is back.
+- Wazuh alerts are held until vm01 (the Wazuh server) is back.
 
 **Check after power-up:**
 - nas01: `zpool status` clean, exports reachable from a client.
@@ -582,10 +582,11 @@ Writes to `/pool/rsyslog` directly (quota=1.5T — see
 locally at `/var/log/remote` so nas01's own wazuh-agent reads it via the
 existing fleet-wide wildcard `localfile` with zero Wazuh-side config
 changes. Every NixOS host forwards its own syslog straight here via
-`logging.forwardSyslog` (common.nix, on by default). `log01` additionally
-keeps a transitional receiver+relay (on `log01.warthog-royal.ts.net:514`)
-for devices that can't be repointed yet — OPNsense, pihole — see
-[hosts/log01/default.nix](../hosts/log01/default.nix).
+`logging.forwardSyslog` (common.nix, on by default). `vm02` (log01 until 2026-12)
+keeps a transitional receiver+relay (LAN `192.168.10.22:514`, tailnet
+`vm02.warthog-royal.ts.net:514`) for devices that can't be repointed yet —
+OPNsense, pihole01 — see
+[modules/syslog-bridge.nix](../modules/syslog-bridge.nix).
 
 Deploy/restart: `systemd.services.syslog-docker` (same `tsDockerSidecarStart`
 pattern as every other docker-compose Tailscale sidecar — see
@@ -699,7 +700,7 @@ Client-side `BORG_REMOTE_PATH` is `/run/current-system/sw/bin/borg` (set by `mod
 |---|---|
 | latitude | `/pool/borg/latitude` |
 | vm01 | `/pool/borg/vm01` |
-| log01 | `/pool/borg/log01` |
+| vm02 (ex-log01) | `/pool/borg/log01` |
 | airbook (NixOS) | `/pool/borg/airbook` |
 | OTworkstation | `/pool/borg/OTworkstation` |
 | sands-bak01 | `/pool/borg/sands-bak01` |

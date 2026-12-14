@@ -29,7 +29,7 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-HOSTS=(latitude airbook log01 nas01 sands-bak01 otworkstation pihole01 pihole02 vm01)
+HOSTS=(latitude airbook vm02 nas01 sands-bak01 otworkstation pihole01 vm01)
 
 # Non-NixOS hosts: skip nixos-version/generation fields (nixos-rebuild
 # doesn't exist there), just report reachability/uptime/kernel/disk.

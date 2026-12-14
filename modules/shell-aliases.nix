@@ -28,9 +28,8 @@
         # (Tailscale SSH: airbook's sshd is loopback-only)
         nas01 = "tailscale ssh nas01";
         backup = "tailscale ssh sands-bak01";
-        log01 = "tailscale ssh log01";
+        vm02 = "tailscale ssh vm02";
         pihole01 = "tailscale ssh pihole01";
-        pihole02 = "tailscale ssh pihole02";
         slap = "tailscale ssh latitude";
         latitude = "tailscale ssh latitude";
         vm01 = "tailscale ssh vm01";

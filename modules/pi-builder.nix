@@ -4,8 +4,8 @@
   config = {
     # Enable aarch64 cross-compilation via QEMU binfmt emulation.
     # Allows this x86_64 machine to build NixOS configs for Raspberry Pi (aarch64-linux).
-    # Usage from latitude: nixos-rebuild switch --flake .#pihole02 \
-    #   --target-host scott@pihole02 --build-host localhost
+    # Usage from latitude: nixos-rebuild switch --flake .#pihole01 \
+    #   --target-host scott@pihole01 --build-host localhost
     # Usage from any machine: nixos-rebuild ... --build-host vm01
     boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 

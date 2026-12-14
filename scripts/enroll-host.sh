@@ -35,7 +35,7 @@
 
 set -euo pipefail
 
-# vm01/nas01/log01 have no python3 in PATH; rerun under nix shell.
+# vm01/nas01/vm02 have no python3 in PATH; rerun under nix shell.
 command -v python3 >/dev/null && command -v jq >/dev/null \
     || exec nix shell nixpkgs#python3 nixpkgs#jq -c "$0" "$@"
 
@@ -57,7 +57,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 SSH_HOST="${HOST,,}"   # Tailscale names are lowercase (OTworkstation -> otworkstation)
 export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
-WAZUH_HOST=log01   # the wazuh tailnet node is a container there, no SSH of its own
+WAZUH_HOST=vm01    # the wazuh tailnet node is a container there, no SSH of its own
 
 say()  { echo -e "\033[0;34m==> $*\033[0m"; }
 warn() { echo -e "\033[1;33mWARN: $*\033[0m" >&2; }

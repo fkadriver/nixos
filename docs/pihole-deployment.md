@@ -6,9 +6,14 @@ with limited secrets) and finalize (add the Pi's age key, deploy real secrets).
 
 ## Overview
 
-- **pihole01** — Pi 4B, static IP `192.168.10.10`
-- **pihole02** — Pi 3B, static IP `192.168.10.11`
-- Both use sops-nix for secrets (Bitwarden credentials). The Pi's age key is generated
+- **pihole01** — Pi 4B, static IP `192.168.10.10`, the only Raspberry Pi pihole
+  (`modules/pihole-pi.nix` on top of `modules/pihole.nix`).
+- **Backup DNS: vm02** (x86, `192.168.10.11`). The Pi 3B pihole02 was retired in
+  2026-12 (damaged power connector); vm02 runs the same `modules/pihole.nix` and
+  is rebuilt with plain `nixos-rebuild`, not this document's procedures. The
+  pihole02 steps below are kept as history; `hosts/pihole02` is in git history
+  before the commit that removed it.
+- The Pi uses sops-nix for secrets (Bitwarden credentials). The Pi's age key is generated
   on first boot and must be added to `.sops.yaml` before secrets can be decrypted.
 - The Pi-hole web UI password is fetched from Bitwarden at boot (the "Pi-Hole" item's
   password field holds the **plaintext** password). `pihole-set-password.service` calls
@@ -220,16 +225,13 @@ The script:
 - Auto-detects the available build host (vm01 first, then localhost)
 - **Checks the kernel version** before building — warns and prompts if the kernel
   has changed from the locked version (a full kernel recompile takes ~2 hours)
-- Deploys pihole02 then pihole01 sequentially — pihole02 is the canary, so a bad build stops there and pihole01 (primary DNS) is never touched
-- **pihole02 is hosts-only for now** (`HOSTS_ONLY[pihole02]=true`): its
-  micro-USB power connector is damaged, so instead of a rebuild + reboot it only
-  gets `/etc/hosts` (the `networking.extraHosts` local DNS records) pushed live,
-  then FTL is sent SIGHUP and every record is checked with `dig`. The push lasts
-  until pihole02's next reboot, which falls back to the hosts of its last full
-  deploy; each run re-pushes it. `--full` forces a real deploy. Remove the
-  `HOSTS_ONLY` entry once it's replaced with a Pi 4 (TODO.md §2). Note: `pihole
-  reloaddns` is a silent no-op on NixOS (no `/run/pihole-FTL.pid`), so signal
-  FTL's systemd MainPID instead.
+- Deploys pihole01 (vm02 keeps serving DNS on .11 while it reboots). There is no
+  Pi canary since pihole02 was retired.
+- `HOSTS_ONLY` (now empty) marks a Pi that only gets `/etc/hosts` (the
+  `networking.extraHosts` local DNS records) pushed live instead of a rebuild +
+  reboot; FTL is then sent SIGHUP and every record is checked with `dig`.
+  `--full` forces a real deploy. Note: `pihole reloaddns` is a silent no-op on
+  NixOS (no `/run/pihole-FTL.pid`), so signal FTL's systemd MainPID instead.
   Settings outside `/etc/hosts` (`dns.revServers`, `misc.dnsmasq_lines`) don't
   reach it either: set them by hand with `sudo pihole-FTL --config <key> <value>`
   after the deploy (lost on reboot). Changing `misc.dnsmasq_lines` makes FTL exit
@@ -475,7 +477,7 @@ hit this on a Pi built from an older commit, redeploy with the current
 
 ### rsyslog DNS logs not streaming in real time
 
-DNS query logs (`/var/log/pihole/pihole.log`) are forwarded to log01 in real time via
+DNS query logs (`/var/log/pihole/pihole.log`) are forwarded to the vm02 syslog bridge in real time via
 rsyslog `imfile` in `inotify` mode — new entries are picked up immediately as Pi-hole
 writes them.
 
@@ -485,11 +487,11 @@ To verify forwarding is active on a pihole:
 sudo journalctl -u syslog -n 50
 ```
 
-Look for `suspended` or `connection refused` warnings — these indicate log01 is
+Look for `suspended` or `connection refused` warnings — these indicate vm02 is
 unreachable and messages are queueing locally (disk queue in `/var/spool/rsyslog/`).
 When connectivity restores, queued messages flush automatically.
 
-To watch live DNS queries arriving on log01:
+To watch live DNS queries arriving on vm02:
 
 ```bash
 tail -f /var/log/remote/pihole01/pihole-dns.log

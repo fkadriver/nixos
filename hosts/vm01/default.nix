@@ -41,6 +41,7 @@ let
       inputs.self.nixosModules.fwupd
       inputs.self.nixosModules.shutdown-listener
       inputs.self.nixosModules.closet-display
+      inputs.self.nixosModules.wazuh-server
     ];
 
     config = {
@@ -57,7 +58,7 @@ let
         # WoL fallback after an outage (needs WoL on in each BIOS, 2026-12-04).
         # nas01 isn't here: it boots on AC (iDRAC AcPwrRcvry On).
         wakeAfter = [
-          "80:ee:73:e4:60:93" # log01 eno1
+          "80:ee:73:e4:60:93" # vm02 (ex-log01) eno1
           "c4:65:16:a8:18:5b" # sands-bak01 eno1
         ];
       };
@@ -129,6 +130,10 @@ let
           { location = "/home/scott/git/unifi_controller/unifi-config/logs/server.log"; logFormat = "syslog"; }
         ];
       };
+
+      # Wazuh server stack (modules/wazuh-server.nix), moved here from log01
+      # in 2026-12. Its tailnet node is still "wazuh", so agents need no change.
+      services.wazuhServer.enable = true;
 
       # Add scott to wazuh group so ossec.log is readable for diagnostics
       users.users.scott.extraGroups = [ "wazuh" ];

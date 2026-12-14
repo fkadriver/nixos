@@ -44,25 +44,20 @@ migration) — the compose checkout lives under scott's home like
 PUID/PGID 991:989 (nas01's `immich` uid/gid, which owns the NFS-exported
 files) regardless of which host user runs `docker compose`.
 
-### log01
-**Shuttle Zingbox GL014G128W10** - Centralized syslog collector
+### vm02
+**Shuttle Zingbox GL014G128W10** (Celeron N4000, 2 cores, 4 GB, 128 GB SSD) - general-purpose service host. Was `log01` until 2026-12 (same machine, sops age key and SSH host key; Wazuh moved to vm01).
 
 | | |
 |---|---|
-| Purpose | Centralized syslog server for all NixOS hosts and network devices |
-| Storage | 128GB SSD |
-| Key Features | rsyslog (UDP/TCP 514), auditd, Borg backup to nas01, Tailscale |
-| Log Path | `/var/log/remote/<hostname>/<program>.log` |
-| Retention | 30 days (daily logrotate with date suffix) |
-| Borg Paths | `/home`, `/var/log` (includes all remote logs) |
+| IPs | 192.168.10.22 (log01's old address) + 192.168.10.11 (backup DNS, pihole02's old address), static on eno1 |
+| Backup DNS | Pi-hole (`modules/pihole.nix`), replaced the Pi 3B pihole02; pihole01 stays primary. Web UI at `https://vm02.warthog-royal.ts.net/admin` |
+| Syslog bridge | `modules/syslog-bridge.nix`: rsyslog UDP/TCP 514 for OPNsense, pihole01 and the installer → `/var/log/remote/<host>/<program>.log` (7-day buffer) and relay to the nas01 collector; goflow2 NetFlow on UDP 2055 |
+| Cameras | `modules/camera-streams.nix`: go2rtc for the two Poly Studio P5 printer webcams, `https://vm02.warthog-royal.ts.net:8443/` |
+| Borg | `/home`, `/var/log` → `/pool/borg/log01` (repo kept its old name) |
 
-**Receiving syslog:** All NixOS hosts with `common.nix` forward to log01 via rsyslog TCP 514 with a disk-assisted queue (survives log01 downtime). Pi-hole hosts also forward FTL DNS query logs via `misc.syslog = true`. `logging.forwardToLog01` is set to `false` on log01 itself to prevent loops.
+Wazuh agent groups on the manager: `default`, `docker-hosts`, `netflow`.
 
-**Note:** Headless server. No desktop environment. After first boot, get the age key with:
-```bash
-ssh scott@log01 'sudo age-keygen -y /var/lib/sops-nix/key.txt'
-```
-Then add to `.sops.yaml` and run `sops updatekeys secrets/secrets.yaml`.
+Future options, not set up: Mainsail/Moonraker for the Ender-3 V3 KE, Obico failure detection (heavy for this CPU), PoE camera streams/NVR through the same go2rtc (Frigate would want more RAM; the UHD 600 iGPU does VAAPI).
 
 ### nas01
 **Dell PowerEdge T330** - File serving and backup hub (migrated from an HP ProDesk 600 G4 Desktop Mini, August 2026; that box was itself converted from Ubuntu, July 2026)
@@ -75,7 +70,7 @@ Then add to `.sops.yaml` and run `sops updatekeys secrets/secrets.yaml`.
 | Storage | 500GB SATA HDD (OS), 3x 4TB HGST ZFS RAIDZ1 (`/pool`, incl. borg repos + `pool/photos` Immich library), WD 18TB (confirmed healthy 2026-08-22, kept `nofail`; automount-at-boot fixed 2026-09-04) |
 | Storage controller | Dell HBA330 (true HBA passthrough, `mpt3sas`) — replaced the stock PERC H730 RAID-on-chip card |
 | Key Features | ZFS (autoScrub/TRIM), NFS, syncthing-declarative, hd-idle spindown, Wazuh agent, IDrive360 in Docker, NUT server for the closet UPS (USB, `closet@nas01:3493` over Tailscale) |
-| Borg Repos | `/pool/borg/{nas01,latitude,vm01,log01,airbook,OTworkstation,sands-bak01}`, plus retired `airbook-darwin` (delete if space runs low) |
+| Borg Repos | `/pool/borg/{nas01,latitude,vm01,log01 (vm02),airbook,OTworkstation,sands-bak01}`, plus retired `airbook-darwin` (delete if space runs low) |
 | sands-bak01 fallback | `ssh bak01-lan` (192.168.10.24, LAN only) gets into sands-bak01 when its Tailscale is down; its sshd accepts only scott from nas01's LAN IP with the sops key `ssh/bak01_lan` (sands-bak01 setup.sh step 19) |
 
 **Note:** Headless server. ZFS pool and WD drive are not disko-managed — they survive OS reinstalls (`zpool import -f pool` once after install). IDrive360 runs in an `ubuntu:24.04` container because its installer self-updates at runtime. Borg's `BORG_RSH` uses `tailscale ssh` rather than pinned OpenSSH, so a future host-key rotation (e.g. another hardware swap) won't need manual re-pinning. See [nas01.md](nas01.md) for full reference, including the T330 migration history.
@@ -88,23 +83,10 @@ Then add to `.sops.yaml` and run `sops updatekeys secrets/secrets.yaml`.
 | IP | 192.168.10.10 (static) |
 | Purpose | Network-wide ad blocking / DNS |
 | SoC | BCM2711 (ARM Cortex-A72, aarch64) |
-| Key Features | Pi-hole FTL, Hagezi blocklists, Tailscale, sops secrets, rsyslog → log01 |
+| Key Features | Pi-hole FTL, Hagezi blocklists, Tailscale, sops secrets, rsyslog → vm02 |
 | Build | `nix build .#nixosConfigurations.pihole01.config.system.build.sdImage` |
 
-**Note:** Cross-compiled from x86_64. Uses `nvmd/nixos-raspberrypi` (vendor kernel from its cachix, generational `kernel` bootloader on a 1 GiB FIRMWARE partition; see docs/pihole-deployment.md). No borg backup. DNS query logs forwarded to log01 via rsyslog (FTL syslog enabled).
-
-### pihole02
-**Raspberry Pi 3B** - Secondary Pi-hole DNS server
-
-| | |
-|---|---|
-| IP | 192.168.10.11 (static) |
-| Purpose | Redundant DNS / failover for pihole01 |
-| SoC | BCM2837 (ARM Cortex-A53, aarch64) |
-| Key Features | Pi-hole FTL, Hagezi blocklists, Tailscale, sops secrets, rsyslog → log01 |
-| Build | `nix build .#nixosConfigurations.pihole02.config.system.build.sdImage` |
-
-**Note:** Cross-compiled from x86_64. Uses `nixos-hardware` raspberry-pi-3 module. No borg backup. DNS query logs forwarded to log01 via rsyslog (FTL syslog enabled).
+**Note:** Cross-compiled from x86_64. Uses `nvmd/nixos-raspberrypi` (vendor kernel from its cachix, generational `kernel` bootloader on a 1 GiB FIRMWARE partition; see docs/pihole-deployment.md). No borg backup. DNS query logs forwarded to the vm02 syslog bridge via rsyslog (FTL syslog enabled). The backup DNS server is vm02 (192.168.10.11); the Pi 3B pihole02 was retired in 2026-12.
 
 ### OTworkstation
 **Dell Latitude 5480** - OT lab workstation
@@ -160,9 +142,8 @@ boot, add `sudo age-keygen -y /var/lib/sops-nix/key.txt` to `.sops.yaml` and run
 | `OTworkstation` | Laptop | XFCE | OT lab VM workstation |
 | `vm01` | Server | None | Immich app + Postgres |
 | `nas01` | Server | None | NAS / backup hub / Immich data |
-| `log01` | Server | None | Syslog collector |
+| `vm02` | Server | None | Backup DNS, syslog bridge, printer cams |
 | `pihole01` | RPi 4B | None | Primary Pi-hole DNS |
-| `pihole02` | RPi 3B | None | Secondary Pi-hole DNS |
 | `installer` | ISO | N/A | Installation media |
 | `airbook` | Laptop | KDE | MacBook Air 7,2 |
 | `airbook-xfce` | Laptop | XFCE | MacBook Air 7,2 variant |

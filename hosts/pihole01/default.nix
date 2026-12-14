@@ -3,7 +3,7 @@ let
   nixosModule = { config, lib, pkgs, ... }: {
     imports = [
       ./hardware.nix
-      inputs.self.nixosModules.pihole
+      inputs.self.nixosModules.pihole-pi
       inputs.self.nixosModules.user-scott
     ];
 

@@ -16,7 +16,7 @@
   # reusable keys at 90 days) fixes every sidecar at once instead of only
   # whichever one someone remembered to update. Current users: unifi-docker
   # and immich-docker (vm01), immich-ml-docker (latitude), wazuh-docker
-  # (log01). Any new docker-compose Tailscale sidecar should use this too:
+  # (vm01, modules/wazuh-server.nix). Any new docker-compose Tailscale sidecar should use this too:
   #   requires = [ "bitwarden-secrets-sync.service" "docker.service" ];
   #   after = [ "bitwarden-secrets-sync.service" "docker.service" "network-online.target" ];
   #   serviceConfig = {

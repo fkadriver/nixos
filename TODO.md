@@ -106,32 +106,44 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
         vm01's next nix-gc (Mon 2026-11-23) deletes it. Do it before then.
         Done 2026-11-18: vm01 at e8123df trusts the cache.
   - [ ] Optional: add the cache to nas01's pull-through proxy.
-  - [ ] <!-- now: Replace Pi 3B (pihole02) --> **Replace pihole02 (Pi 3B): Pi 4 or a used x86 thin client.** Its
-        micro-USB power connector is damaged (frequent undervoltage, died
-        2026-10-31 and 2026-11-18), which is why it's only the backup. Until
-        it's replaced, `deploy-piholes.sh` only pushes its /etc/hosts
-        (`HOSTS_ONLY[pihole02]`); remove that entry after the swap.
-    - **Pi 4 (1 GB is enough):** pihole01 uses 273 MB with zram untouched.
-      Same nixos-raspberrypi config, cached kernel and boot path as pihole01,
-      so pihole02 becomes a real canary again and the nixos-hardware/U-Boot
-      Pi 3 path and its kernel lock go away. Steps: `hosts/pihole02` →
-      raspberry-pi-4.base (shared Pi 4 bits into one module), build the
-      image, seed the new card from the old one (add a mode to
-      `seed-pihole-card.sh` that reads a card in latitude's reader, in case
-      the old Pi won't stay up), swap, verify.
-    - **x86 thin client / 1-liter PC** (used Dell Wyse 5070, HP t630/t640,
-      Lenovo ThinkCentre Tiny M710q/M720q, Fujitsu Futro), often cheaper
-      than a Pi 4. Plain x86_64 NixOS like log01: cache.nixos.org kernel, no
-      cross-compile or kernel lock, disko + installer ISO, native builds on
-      vm01; barrel-jack power; eMMC/SSD instead of SD. Costs: ~5–10 W idle
-      vs ~3–5 W, and it's not pihole01's twin (the canary benefit is lost
-      unless pihole01 later moves to the same model, which would retire
-      all the Pi-specific code). Avoid tiny-eMMC models (Wyse 3040's
-      8–16 GB is tight for /nix). Needs `modules/pihole.nix` split: the
-      forced initrd module list, cross-compile overlays and zram sizing
-      move to a Pi-only module. Identity carry-over: copy age key, SSH host
-      keys and /var/lib/tailscale from the old card before installing.
-    - Either way: do it after pihole01's test deploy.
+  - [x] **Replace pihole02 (Pi 3B).** Done in code 2026-12-14: backup DNS
+        moved onto vm02 (ex-log01, x86) at 192.168.10.11; `modules/pihole.nix`
+        split into a host-agnostic core + `pihole-pi.nix`. Cutover steps are in
+        the fleet rebalance item below.
+- [ ] <!-- now: Fleet rebalance --> **Fleet rebalance (2026-12-14): Wazuh → vm01, log01 → vm02,
+      pihole02 → vm02.** Code is on main; the live cutover, in order:
+  1. [ ] Wazuh to vm01. vm01: `git pull` (git-sync), `sudo nixos-rebuild
+         switch --flake .#vm01` (wazuh-docker is skipped until the repo exists).
+         log01: `git pull`, then `sudo bash scripts/migrate-wazuh.sh export vm01`.
+         vm01: `sudo bash scripts/migrate-wazuh.sh import`. Check `docker ps`,
+         `tailscale status | grep wazuh`, the dashboard, `agent_control -l`
+         (agents reconnect on their own; the node name is unchanged).
+  2. [ ] On the manager, move groups `github-monitor` and `tailscale-monitor`
+         from the log01 agent to vm01's (`agent_groups -a -i <id> -g <group>`);
+         the commands they run now live on vm01.
+  3. [ ] Power off pihole02 for good, then remove it from the Tailscale admin
+         console (vm02 is about to claim .11).
+  4. [ ] log01 → vm02: `sudo nixos-rebuild boot --flake .#vm02` on log01
+         and reboot (boot, not switch: NetworkManager → static addressing
+         mid-switch can drop the session), then `sudo tailscale set --hostname=vm02`, and rename the machine
+         in the Tailscale admin console if it doesn't follow. Clean up the old
+         stack there: `docker compose down` in ~/git/wazuh-tailscale, `docker
+         volume rm` the wazuh-tailscale_* volumes, remove the checkout.
+  5. [ ] Wazuh agent rename: remove agent `log01` on the manager, `sudo rm
+         /var/ossec/etc/client.keys` on vm02, `systemctl restart
+         wazuh-agent-enroll`; add vm02 to groups `docker-hosts` and `netflow`.
+  6. [ ] OPNsense: rename the 192.168.10.22 static mapping log01 → vm02
+         (syslog/NetFlow targets are by IP, no change). Check DNS answers
+         from 192.168.10.11 (`dig @192.168.10.11 example.com`).
+  7. [ ] `deploy-piholes.sh pihole01` so it forwards syslog to vm02 instead of
+         log01.
+  8. [ ] Plug in both Poly Studio P5 cams on vm02, `ls -l /dev/v4l/by-id/
+         /dev/v4l/by-path/`, fill in `services.cameraStreams.usbCameras` in
+         hosts/vm02/default.nix, rebuild, check https://vm02.warthog-royal.ts.net:8443/.
+  9. [ ] Update the wazuh-tailscale repo's README/scripts that say log01
+         (deploy-manager.sh, apply-ha-silence-monitors.sh, README diagrams).
+  10. [ ] Optional: drop the now-unused `nixos-hardware` flake input
+          (`nix flake lock` after removing it from flake.nix).
 - [ ] **Tether:** upstream `nix/module.nix:109` still sets
       `services.avahi.publish.{enable,userServices}`. That's the one eval
       warning left on latitude. Open an issue or PR on zackb/tether.
