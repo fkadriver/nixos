@@ -361,6 +361,11 @@
           done
         '';
         ExecStart = "${pkgs.tailscale}/bin/tailscale serve --bg http://localhost:80";
+        # Two serve units on one host (vm02: Pi-hole + go2rtc) can race at
+        # boot: tailscaled rejects the second concurrent change with "etag
+        # mismatch" (2026-12-14). Retry instead of staying failed.
+        Restart = "on-failure";
+        RestartSec = "5s";
       };
     };
   };
