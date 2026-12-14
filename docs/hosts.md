@@ -55,7 +55,7 @@ files) regardless of which host user runs `docker compose`.
 | Cameras | `modules/camera-streams.nix`: go2rtc for the two Poly Studio P5 printer webcams, `https://vm02.warthog-royal.ts.net:8443/` |
 | Borg | `/home`, `/var/log` → `/pool/borg/log01` (repo kept its old name) |
 
-Wazuh agent groups on the manager: `default`, `docker-hosts`, `netflow`.
+Wazuh agent groups on the manager: `default`, `docker-hosts`, `smart-monitor`, `netflow`.
 
 Future options, not set up: Mainsail/Moonraker for the Ender-3 V3 KE, Obico failure detection (heavy for this CPU), PoE camera streams/NVR through the same go2rtc (Frigate would want more RAM; the UHD 600 iGPU does VAAPI).
 

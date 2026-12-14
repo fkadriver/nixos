@@ -112,13 +112,17 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
         the fleet rebalance item below.
 - [ ] <!-- now: Fleet rebalance --> **Fleet rebalance (2026-12-14): Wazuh → vm01, log01 → vm02,
       pihole02 → vm02.** Code is on main; the live cutover, in order:
-  1. [ ] Wazuh to vm01. vm01: `git pull` (git-sync), `sudo nixos-rebuild
+  1. [x] Wazuh to vm01. Done 2026-12-14: all agents reconnected, tailnet
+         node unchanged. Old May-2026 wazuh-tailscale_* volumes on vm01 had to
+         be removed first; the rebuild's bitwarden-secrets-sync ran the old
+         script, so it needed a `systemctl restart bitwarden-secrets-sync`.
+         Delete ~/wazuh-migrate.tar.zst on vm01 (21 GB) when satisfied. vm01: `git pull` (git-sync), `sudo nixos-rebuild
          switch --flake .#vm01` (wazuh-docker is skipped until the repo exists).
          log01: `git pull`, then `sudo bash scripts/migrate-wazuh.sh export vm01`.
          vm01: `sudo bash scripts/migrate-wazuh.sh import`. Check `docker ps`,
          `tailscale status | grep wazuh`, the dashboard, `agent_control -l`
          (agents reconnect on their own; the node name is unchanged).
-  2. [ ] On the manager, move groups `github-monitor` and `tailscale-monitor`
+  2. [x] (done 2026-12-14) On the manager, move groups `github-monitor` and `tailscale-monitor`
          from the log01 agent to vm01's (`agent_groups -a -i <id> -g <group>`);
          the commands they run now live on vm01.
   3. [ ] Power off pihole02 for good, then remove it from the Tailscale admin
@@ -131,7 +135,8 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          volume rm` the wazuh-tailscale_* volumes, remove the checkout.
   5. [ ] Wazuh agent rename: remove agent `log01` on the manager, `sudo rm
          /var/ossec/etc/client.keys` on vm02, `systemctl restart
-         wazuh-agent-enroll`; add vm02 to groups `docker-hosts` and `netflow`.
+         wazuh-agent-enroll`; add vm02 to groups `docker-hosts`, `smart-monitor` and `netflow`
+         (log01's agent 002 had default, docker-hosts, smart-monitor, netflow).
   6. [ ] OPNsense: rename the 192.168.10.22 static mapping log01 → vm02
          (syslog/NetFlow targets are by IP, no change). Check DNS answers
          from 192.168.10.11 (`dig @192.168.10.11 example.com`).
