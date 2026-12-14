@@ -138,15 +138,20 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          /var/ossec/etc/client.keys` on vm02, `systemctl restart
          wazuh-agent-enroll`; add vm02 to groups `docker-hosts`, `smart-monitor` and `netflow`
          (log01's agent 002 had default, docker-hosts, smart-monitor, netflow).
-  6. [ ] OPNsense: rename the 192.168.10.22 static mapping log01 → vm02
-         (syslog/NetFlow targets are by IP, no change). Check DNS answers
-         from 192.168.10.11 (`dig @192.168.10.11 example.com`).
+  6. [ ] OPNsense: the full list is in jen_acres-network
+         docs/08_SECURITY_HARDENING.md ("OPNsense changes for the 2026-12-14 fleet
+         rebalance"). **Required:** change the Logging target hostname
+         log01.warthog-royal.ts.net → vm02.warthog-royal.ts.net. The old name no
+         longer resolves, and syslogd only works on its cached address until it
+         next restarts. Also rename the .22 host entry, and delete the pihole02
+         and log01-2nd-NIC entries. NetFlow is by IP and needs no change.
   7. [ ] `deploy-piholes.sh pihole01` so it forwards syslog to vm02 instead of
          log01.
   8. [ ] Plug in both Poly Studio P5 cams on vm02, `ls -l /dev/v4l/by-id/
          /dev/v4l/by-path/`, fill in `services.cameraStreams.usbCameras` in
          hosts/vm02/default.nix, rebuild, check https://vm02.warthog-royal.ts.net:8443/.
-  9. [ ] Update the wazuh-tailscale repo's README/scripts that say log01
+  9. [x] (done 2026-12-14, wazuh-tailscale 9867e65; re-run
+         apply-ha-silence-monitors.sh and deploy-manager.sh on vm01) Update the wazuh-tailscale repo's README/scripts that say log01
          (deploy-manager.sh, apply-ha-silence-monitors.sh, README diagrams).
   10. [ ] Optional: drop the now-unused `nixos-hardware` flake input
           (`nix flake lock` after removing it from flake.nix).
