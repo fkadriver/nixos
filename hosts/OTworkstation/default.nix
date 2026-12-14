@@ -82,6 +82,9 @@ let
       inputs.self.nixosModules.fwupd
       inputs.self.nixosModules.esphome-flash
       inputs.self.nixosModules.distributed-builds
+      inputs.self.nixosModules.wazuh-agent
+      inputs.self.nixosModules.smart-monitor
+      inputs.self.nixosModules.disk-usage-monitor
     ];
     config = {
       networking.hostName = "OTworkstation";
@@ -91,6 +94,15 @@ let
       # access (dialout group) stay off the daily drivers, which can end up on
       # untrusted networks. The ESPHome CLI is the homeassist repo's devShell.
       services.esphomeFlash.enable = true;
+
+      # Wazuh agent (2026-12-14): not wanted at first, but this is now where
+      # the ESP32 builds and the board secrets live, so it's worth watching.
+      # Same settings as the daily drivers (daily-driver.nix).
+      services.wazuh-agent = {
+        enable = true;
+        manager = "wazuh.warthog-royal.ts.net";
+        enrollmentPasswordFile = "/run/bitwarden-secrets/wazuh_agent_enrollment_password";
+      };
 
       # Home-manager builds scott's dotfiles (.bashrc, .profile, starship, etc.)
       home-manager.useGlobalPkgs = true;

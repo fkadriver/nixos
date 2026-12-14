@@ -139,7 +139,7 @@ boot, add `sudo age-keygen -y /var/lib/sops-nix/key.txt` to `.sops.yaml` and run
 | `latitude-xfce` | Laptop | XFCE | Full desktop variant |
 | `latitude-kde` | Laptop | KDE | Full desktop variant |
 | `latitude-minimal` | Laptop | XFCE | Testing |
-| `OTworkstation` | Laptop | XFCE | OT lab VM workstation |
+| `OTworkstation` | Laptop | XFCE | OT lab VM workstation, ESP32 flashing, Wazuh agent |
 | `vm01` | Server | None | Immich app + Postgres |
 | `nas01` | Server | None | NAS / backup hub / Immich data |
 | `vm02` | Server | None | Backup DNS, syslog bridge, printer cams |
