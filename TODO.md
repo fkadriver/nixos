@@ -145,7 +145,8 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          longer resolves, and syslogd only works on its cached address until it
          next restarts. Also rename the .22 host entry, and delete the pihole02
          and log01-2nd-NIC entries. NetFlow is by IP and needs no change.
-  7. [ ] `deploy-piholes.sh pihole01` so it forwards syslog to vm02 instead of
+  7. [x] (done 2026-12-14 16:31: booted new generation, DNS/serve OK, syslog
+         verified arriving on vm02) `deploy-piholes.sh pihole01` so it forwards syslog to vm02 instead of
          log01.
   8. [x] (wired up 2026-12-14, 2f71167: streams cam-224203405 / cam-214418849,
          1080p MJPEG, both clean at ~21-23 fps at once on the shared USB 2.0 bus.
