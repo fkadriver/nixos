@@ -116,7 +116,7 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          node unchanged. Old May-2026 wazuh-tailscale_* volumes on vm01 had to
          be removed first; the rebuild's bitwarden-secrets-sync ran the old
          script, so it needed a `systemctl restart bitwarden-secrets-sync`.
-         Delete ~/wazuh-migrate.tar.zst on vm01 (21 GB) when satisfied. vm01: `git pull` (git-sync), `sudo nixos-rebuild
+         ~/wazuh-migrate.tar.zst on vm01 deleted 2026-12-15. vm01: `git pull` (git-sync), `sudo nixos-rebuild
          switch --flake .#vm01` (wazuh-docker is skipped until the repo exists).
          log01: `git pull`, then `sudo bash scripts/migrate-wazuh.sh export vm01`.
          vm01: `sudo bash scripts/migrate-wazuh.sh import`. Check `docker ps`,
@@ -159,7 +159,7 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
   9. [x] (done 2026-12-14, wazuh-tailscale 9867e65; apply-ha-silence-monitors.sh
          and deploy-manager.sh run on vm01 2026-12-15, rule 101100 live with vm02) Update the wazuh-tailscale repo's README/scripts that say log01
          (deploy-manager.sh, apply-ha-silence-monitors.sh, README diagrams).
-  10. [ ] Optional: drop the now-unused `nixos-hardware` flake input
+  10. [x] (done 2026-12-15; migration tarball on vm01 deleted too) Optional: drop the now-unused `nixos-hardware` flake input
           (`nix flake lock` after removing it from flake.nix).
 - [ ] **Tether:** upstream `nix/module.nix:109` still sets
       `services.avahi.publish.{enable,userServices}`. That's the one eval

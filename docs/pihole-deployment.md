@@ -291,17 +291,18 @@ ssh scott@pihole01 'journalctl -u pihole-ftl-setup -b -o cat | grep "gravity dom
 
 ### Kernel version locking
 
-Each Pi uses a different kernel: pihole01 (Pi 4B) the vendor kernel from
-`nvmd/nixos-raspberrypi`, prebuilt in `nixos-raspberrypi.cachix.org` (the
-`pi-builder.nix` build hosts trust that cache); pihole02 (Pi 3B) the
-nixos-hardware kernel. The locked versions are declared in two places that
-must be kept in sync:
+pihole01 (Pi 4B) runs the vendor kernel from `nvmd/nixos-raspberrypi`,
+prebuilt in `nixos-raspberrypi.cachix.org` (the `pi-builder.nix` build hosts
+trust that cache). Its locked version is declared in two places that must be
+kept in sync:
 
-| Location | pihole01 | pihole02 |
-|---|---|---|
-| `hosts/pihole01/default.nix` | `pihole.lockedKernelVersion = "6.18.59-unstable_20261026"` | — |
-| `hosts/pihole02/default.nix` | — | `pihole.lockedKernelVersion = "6.18.50-stable_20260911"` |
-| `scripts/deploy-piholes.sh` | `LOCKED_KERNEL_VERSIONS[pihole01]` | `LOCKED_KERNEL_VERSIONS[pihole02]` |
+| Location | Setting |
+|---|---|
+| `hosts/pihole01/default.nix` | `pihole.lockedKernelVersion = "6.18.59-unstable_20261026"` |
+| `scripts/deploy-piholes.sh` | `LOCKED_KERNEL_VERSIONS[pihole01]` |
+
+(pihole02, the retired Pi 3B, ran the nixos-hardware kernel. That flake input
+was dropped on 2026-12-15.)
 
 pihole01's kernel is only a cache hit while the `nixos-raspberrypi` flake input
 does **not** follow our nixpkgs and no `boot.kernelPatches` are applied — either
