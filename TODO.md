@@ -138,7 +138,7 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          /var/ossec/etc/client.keys` on vm02, `systemctl restart
          wazuh-agent-enroll`; add vm02 to groups `docker-hosts`, `smart-monitor` and `netflow`
          (log01's agent 002 had default, docker-hosts, smart-monitor, netflow).
-  6. [ ] OPNsense: the full list is in jen_acres-network
+  6. [x] (done 2026-12-14/15, incl. Tailscale node and Aruba port names) OPNsense: the full list is in jen_acres-network
          docs/08_SECURITY_HARDENING.md ("OPNsense changes for the 2026-12-14 fleet
          rebalance"). **Done 2026-12-14:** changed the Logging target hostname
          log01.warthog-royal.ts.net → vm02.warthog-royal.ts.net. The old name no
