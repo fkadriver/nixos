@@ -156,8 +156,8 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
          start-up); take snapshots while a stream is running.) Plug in both Poly Studio P5 cams on vm02, `ls -l /dev/v4l/by-id/
          /dev/v4l/by-path/`, fill in `services.cameraStreams.usbCameras` in
          hosts/vm02/default.nix, rebuild, check https://vm02.warthog-royal.ts.net:8443/.
-  9. [x] (done 2026-12-14, wazuh-tailscale 9867e65; re-run
-         apply-ha-silence-monitors.sh and deploy-manager.sh on vm01) Update the wazuh-tailscale repo's README/scripts that say log01
+  9. [x] (done 2026-12-14, wazuh-tailscale 9867e65; apply-ha-silence-monitors.sh
+         and deploy-manager.sh run on vm01 2026-12-15, rule 101100 live with vm02) Update the wazuh-tailscale repo's README/scripts that say log01
          (deploy-manager.sh, apply-ha-silence-monitors.sh, README diagrams).
   10. [ ] Optional: drop the now-unused `nixos-hardware` flake input
           (`nix flake lock` after removing it from flake.nix).
