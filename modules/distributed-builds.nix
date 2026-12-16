@@ -31,9 +31,22 @@ let
     sshKey = "/home/scott/.ssh/id_ed25519_legacy";
   };
 
+  # vm02 is a Celeron N4000 (2 cores, 4 GB) without aarch64 binfmt, so it only
+  # takes small x86_64 jobs: one at a time, and no big-parallel (those stay on
+  # latitude/vm01).
+  vm02Machine = {
+    hostName = "vm02";
+    systems = [ "x86_64-linux" ];
+    maxJobs = 1;
+    speedFactor = 1;
+    supportedFeatures = [ "kvm" ];
+    sshUser = "scott";
+    sshKey = "/home/scott/.ssh/id_ed25519_legacy";
+  };
+
   # Every fleet host that peer-shares locally-built store paths via binary-
   # cache substitution (distinct from the job-offloading above, which stays
-  # scoped to latitude/vm01 — substitution just answers "has anyone already
+  # scoped to the builders above — substitution just answers "has anyone already
   # built this path?", no speedFactor/maxJobs tuning needed). Piholes are
   # excluded: they're aarch64 appliances built via explicit --build-host
   # cross-compilation (scripts/deploy-piholes.sh), not daemon-managed peers.
@@ -77,7 +90,8 @@ in {
   # when building pihole configs, but the daemon won't use it for local builds.
   nix.buildMachines =
     lib.optionals (hostname != "latitude") [ latitudeMachine ] ++
-    lib.optionals (hostname != "vm01")     [ vm01Machine ];
+    lib.optionals (hostname != "vm01")     [ vm01Machine ] ++
+    lib.optionals (hostname != "vm02")     [ vm02Machine ];
 
   # SSH config for cross-machine builds and peer substitution (applies
   # system-wide, used by root/the nix daemon).

@@ -33,6 +33,7 @@
         slap = "tailscale ssh latitude";
         latitude = "tailscale ssh latitude";
         vm01 = "tailscale ssh vm01";
+        airbook = "tailscale ssh airbook";
         otworkstation = "tailscale ssh OTworkstation";
         work-debian = "tailscale ssh sjensen@work-debian";
         # HA OS: its SSH add-on (Advanced SSH & Web Terminal) on the LAN IP.
