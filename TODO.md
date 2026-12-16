@@ -11,15 +11,15 @@ review are in commits `476dab5` and `ff3d200`.
       `claude mcp list`.
 - [ ] Other NixOS hosts: `nix-sync`.
 
-## 1. NetFlow on log01 (OPNsense → goflow2 → Wazuh): broken
+## 1. NetFlow on vm02 (OPNsense → goflow2 → Wazuh): broken
 
-OPNsense (`192.168.10.1`) exports NetFlow v9 to log01 UDP 2055, and goflow2
-(`~/git/goflow2-netflow` on log01, run by `goflow2-docker.service`) decodes
+OPNsense (`192.168.10.1`) exports NetFlow v9 to vm02 (ex-log01, 192.168.10.22) UDP 2055, and goflow2
+(`~/git/goflow2-netflow` on vm02, run by `goflow2-docker.service`) decodes
 it. Two separate faults mean Wazuh gets almost nothing useful.
 
 ### 1a. logrotate cuts goflow2 off every night: fix known, not applied
 
-- **Cause:** the `remote-logs` logrotate rule in `hosts/log01/default.nix`
+- **Cause:** the `remote-logs` logrotate rule in `modules/syslog-bridge.nix` (was `hosts/log01/default.nix`)
   covers `/var/log/remote/*/*.log`, including
   `OPNsense.internal/netflow.log`. It renames and compresses the file and
   sends a reload signal to rsyslog only. goflow2 keeps its file descriptor
@@ -32,7 +32,7 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
 - [x] Add `copytruncate = true;` to `services.logrotate.settings.remote-logs`.
       This is safe: goflow2 opens the file with `O_APPEND` (`fdinfo` flags
       `02102001`), and so does rsyslog.
-- [x] Then run `docker restart goflow2` once on log01, to get a live
+- [x] Then run `docker restart goflow2` once on vm02 (then log01), to get a live
       `netflow.log` back and free the deleted file's space.
 - [x] Afterwards, confirm netflow events show up in Wazuh (rule 100500 in
       `wazuh-tailscale`'s `netflow-rules.xml`). Verified 2026-11-16 in the manager archives and with wazuh-logtest. The indexer wasn't checked.
@@ -50,7 +50,7 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
   fields `in_bytes`/`in_packets` (index 1001/1002) and renames them to
   `bytes`/`packets` on output, leaving the native ones out of
   `formatter.fields`. Wazuh rule 100500 needs no change.
-- [x] `mapping.yaml` added to `~/git/goflow2-netflow` on log01, mounted
+- [x] `mapping.yaml` added to `~/git/goflow2-netflow` on vm02 (then log01), mounted
       read-only and passed as `-mapping=/mapping.yaml` in `docker-compose.yml`.
       Note: `formatter.fields` is a whitelist, so the always-empty keys (MACs,
       VLANs, MPLS, AS path, …) are now dropped from the JSON.
@@ -60,9 +60,9 @@ it. Two separate faults mean Wazuh gets almost nothing useful.
 
 ### 1c. Related
 
-- [x] `goflow2-netflow` on log01 is `git init`'d with files staged, but has no
+- [x] `goflow2-netflow` on vm02 (then log01) is `git init`'d with files staged, but has no
       commits and no remote. Commit it, create a private GitHub repo, and push. Done 2026-11-16: github.com/fkadriver/goflow2-netflow (private).
-- [x] log01's root disk at 86–89%. Found on 2026-11-16: not the indexer
+- [x] vm02's (then log01) root disk at 86–89%. Found on 2026-11-16: not the indexer
       (9.8 GB). The causes:
   - Wazuh `logs/archives` + `alerts` (24 GB) are never deleted, and 5 days
     were never gzipped. Those days were gzipped by hand, and the new
