@@ -12,7 +12,7 @@
 #
 # Auth: nas01's Tailscale identity (tag:device -> tag:device SSH is allowed in
 # the tailnet policy) logs in as scott, who has NOPASSWD sudo on OPNsense.
-# Failures go to syslog (log01/Wazuh) as opnsense-backup and leave the unit
+# Failures go to syslog (vm02/Wazuh) as opnsense-backup and leave the unit
 # failed.
 { inputs, ... }@flakeContext:
 { config, lib, pkgs, ... }:

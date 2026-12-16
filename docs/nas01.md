@@ -319,7 +319,7 @@ key pin and Syncthing device ID were both stale (fixed — see the
 from this date); sops age key survived the restore intact (verified match,
 no `updatekeys` needed); ZFS pool clean; `hd-idle` by-id paths needed no
 changes; Wazuh agent re-enrolled cleanly; borg staleness across all 5 repos
-was the expected outage artifact, not a new fault. `latitude`/`vm01`/`log01`
+was the expected outage artifact, not a new fault. `latitude`/`vm01`/`vm02`
 still need a rebuild to pick up the two fixed pins; airbook needs
 `sudo ssh-keygen -R nas01.warthog-royal.ts.net` (root's known_hosts
 specifically) plus a `darwin-rebuild switch`.
@@ -329,7 +329,7 @@ specifically) plus a `darwin-rebuild switch`.
 ## Closet Power-Down / Power-Up Order (planned outages)
 
 For planned work on closet power (e.g. rewiring, 2026-12-03). The closet UPS
-(see `modules/nut-server.nix`) feeds nas01, vm01, log01, sands-bak01 and
+(see `modules/nut-server.nix`) feeds nas01, vm01, vm02, sands-bak01 and
 OPNsense, plus the network gear and Pi-holes. Most of the closet depends on
 nas01 (NFS, Borg server, NUT server), and nas01 and the NFS clients depend
 on the network and Tailscale.

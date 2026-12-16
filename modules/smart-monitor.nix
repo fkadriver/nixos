@@ -2,7 +2,7 @@
 { config, lib, pkgs, ... }:
 
 # Fleet-wide SMART drive health monitoring for Wazuh — import on any host
-# with wazuh-agent and a real disk (log01, latitude, vm01, nas01 as of
+# with wazuh-agent and a real disk (vm02, latitude, vm01, nas01 as of
 # 2026-08-31; pihole01/02 have no wazuh-agent, airbook-darwin has no
 # smartmontools/different service model). No options: every importing host
 # gets the same two mechanisms, same pattern as fwupd.nix. Always import

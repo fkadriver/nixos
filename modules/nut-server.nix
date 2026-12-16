@@ -284,7 +284,7 @@ in
     # still stale 15 s later (so a normal driver start isn't caught), restart
     # the driver, well inside upsmon's DEADTIME (90 s). Was every minute and
     # 30 s until 2026-12-03, which lost to the default 15 s DEADTIME. The log
-    # line goes to syslog (log01/Wazuh) as nut-watchdog.
+    # line goes to syslog (vm02/Wazuh) as nut-watchdog.
     # A driver stuck after the I/O error ignores SIGTERM, so a restart waited out
     # the default 90 s stop timeout before SIGKILL (2026-12-03 test 2: stale
     # 12:31:36, restart 12:32:15, killed 12:33:45, back 12:33:46, but upsmon's

@@ -2,7 +2,7 @@
 { config, lib, pkgs, ... }:
 
 # Fleet-wide disk usage monitoring for Wazuh — import on any host with
-# wazuh-agent (log01, latitude, vm01, nas01, same four as smart-monitor.nix;
+# wazuh-agent (vm02, latitude, vm01, nas01, same four as smart-monitor.nix;
 # pihole01/02 have no wazuh-agent, airbook-darwin uses a different
 # launchd-based service model this module doesn't manage). No options: every
 # importing host gets the same poller, same pattern as smart-monitor.nix.

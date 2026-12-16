@@ -247,7 +247,7 @@ let
       # Local bind mount (not NFS — this is the same host) so the native
       # wazuh-agent here can read pool/rsyslog's content at the path its
       # fleet-wide "default" group localfile already expects
-      # (/var/log/remote/*/*.log — same path log01's agent has always
+      # (/var/log/remote/*/*.log — same path vm02's agent has always
       # used). The syslog-tailscale compose stack (below) bind-mounts the
       # same /pool/rsyslog directly too; both just point at the one
       # dataset, no conflict.
@@ -268,7 +268,7 @@ let
       # reachable at syslog.warthog-royal.ts.net:5515 regardless of which
       # host actually runs it (currently here; see syslog-tailscale repo's
       # README for why and how to move it). Replaces log01 as the fixed
-      # network target; log01 keeps a transitional receiver+relay for
+      # network target; vm02 (ex-log01) keeps a transitional receiver+relay for
       # devices not yet repointed (OPNsense, pihole) — see its default.nix.
       systemd.services.syslog-docker = {
         description = "Syslog Collector Docker Compose Stack";

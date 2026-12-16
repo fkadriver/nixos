@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fleet-wide SMART health poller (log01, latitude, vm01, nas01 — every
+# Fleet-wide SMART health poller (vm02, latitude, vm01, nas01 — every
 # wazuh-agent host with a real disk; pihole01/02 have no agent, airbook-darwin
 # has no smartmontools).
 #
