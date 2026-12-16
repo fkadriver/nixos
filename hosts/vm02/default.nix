@@ -134,13 +134,13 @@ let
         "d /root/.ssh 0700 root root -"
       ];
 
-      # Borg backup to nas01. The repo keeps its log01 name so the archive
-      # history carries over (renaming it on nas01 would need
-      # BORG_RELOCATED_REPO_ACCESS_IS_OK=yes once on the next run).
+      # Borg backup to nas01. The repo was renamed from log01 on 2026-12-16
+      # (history carried over; borg-backup.nix sets
+      # BORG_RELOCATED_REPO_ACCESS_IS_OK=yes for the move).
       # Passphrase comes from bitwarden-scott.nix -> /run/bitwarden-secrets/borg_passphrase
       services.borg-backup = {
         enable = true;
-        repository = "ssh://scott@nas01.warthog-royal.ts.net/pool/borg/log01";
+        repository = "ssh://scott@nas01.warthog-royal.ts.net/pool/borg/vm02";
         paths = [ "/home" "/var/log" ];
         encryption.passphraseFile = "/run/bitwarden-secrets/borg_passphrase";
         sshKeyFile = "/home/scott/.ssh/id_ed25519_legacy";

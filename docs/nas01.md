@@ -700,7 +700,7 @@ Client-side `BORG_REMOTE_PATH` is `/run/current-system/sw/bin/borg` (set by `mod
 |---|---|
 | latitude | `/pool/borg/latitude` |
 | vm01 | `/pool/borg/vm01` |
-| vm02 (ex-log01) | `/pool/borg/log01` |
+| vm02 (ex-log01) | `/pool/borg/vm02` |
 | airbook (NixOS) | `/pool/borg/airbook` |
 | OTworkstation | `/pool/borg/OTworkstation` |
 | sands-bak01 | `/pool/borg/sands-bak01` |
