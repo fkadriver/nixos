@@ -24,7 +24,7 @@ This document provides a high-level overview of all available modules in this re
 
 | Module | Description |
 |--------|-------------|
-| `pihole.nix` | Pi-hole FTL + web UI on any host: Hagezi lists, Bitwarden web password, revServers to OPNsense, Tailscale Serve for the UI, resolved stub off. Needs `bitwarden.nix` and `tailscale.nix` from the host (vm02 gets them via its own imports / `common.nix`) |
+| `pihole.nix` | Pi-hole FTL + web UI on any host: Hagezi lists plus personal allow/block lists from `fkadriver/pihole-lists`, Bitwarden web password, revServers to OPNsense, Tailscale Serve for the UI, resolved stub off. Needs `bitwarden.nix` and `tailscale.nix` from the host (vm02 gets them via its own imports / `common.nix`) |
 | `pihole-pi.nix` | Raspberry Pi pihole base (pihole01): imports `pihole.nix`, plus the kernel lock (`pihole.lockedKernelVersion`), cross-compile overlays, slim package set in place of `common.nix`, Pi initrd module list, rsyslog forwarding of syslog + DNS queries to the vm02 syslog bridge |
 | `wazuh-server.nix` | `services.wazuhServer.enable`: the wazuh-tailscale Docker Compose stack (tailnet node `wazuh`), its Bitwarden secrets, DNS-enrich and 60-day log-retention timers, `wazuh-github-ci-status`/`wazuh-tailscale-health` in `/usr/local/bin`. On vm01. Move it with `scripts/migrate-wazuh.sh` |
 | `syslog-bridge.nix` | `services.syslogBridge.enable`: LAN rsyslog receiver (UDP/TCP 514) filing to `/var/log/remote/<host>/<program>.log` and relaying to the nas01 collector, goflow2 NetFlow (UDP 2055), logrotate. On vm02 |

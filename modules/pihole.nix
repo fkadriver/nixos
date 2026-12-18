@@ -87,6 +87,21 @@
           enabled = true;
           description = "Hagezi Apple native tracking/ads blocklist";
         }
+        # Personal additions on top of Hagezi, edited in their own repo
+        # (github.com/fkadriver/pihole-lists) so a domain change needs only a
+        # push + gravity update, not a rebuild of both Pi-holes.
+        {
+          url = "https://raw.githubusercontent.com/fkadriver/pihole-lists/main/block.txt";
+          type = "block";
+          enabled = true;
+          description = "Personal blocklist (fkadriver/pihole-lists)";
+        }
+        {
+          url = "https://raw.githubusercontent.com/fkadriver/pihole-lists/main/allow.txt";
+          type = "allow";
+          enabled = true;
+          description = "Personal allowlist (fkadriver/pihole-lists)";
+        }
       ];
 
       settings = {
