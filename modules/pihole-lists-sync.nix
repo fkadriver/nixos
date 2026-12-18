@@ -69,7 +69,7 @@ let
       [ "$attempt" = 3 ] && { echo "Push failed 3 times" >&2; exit 1; }
       sleep 5
     done
-    git log -1 --format=%H origin/main -- ${lib.concatStringsSep " " others}
+    git log -1 --format="%H %ct" origin/main -- ${lib.concatStringsSep " " others}
   '';
 
   # Runs as root.
@@ -88,15 +88,28 @@ let
     '') files)}
     chmod 644 "$export"/*.txt
 
-    others_rev=$(runuser -u ${user} -- env HOME=${home} \
-      ${push} ${home}/.local/state/pihole-lists-sync "$export" | tail -1)
+    out=$(runuser -u ${user} -- env HOME=${home} \
+      ${push} ${home}/.local/state/pihole-lists-sync "$export")
+    printf '%s\n' "$out" | head -n -1
+    read -r others_rev others_time <<< "$(printf '%s\n' "$out" | tail -1)"
 
     # Reload gravity if another host's export changed since the last run.
     # The marker is written first: pihole -g rewrites gravity.db, which
     # re-triggers this unit, and that run must find nothing to do.
-    marker="$STATE_DIRECTORY/others-rev"
+    # (-v2: renamed when the cache wait below was added, so each host redid
+    # the gravity update that had fetched a stale copy.)
+    marker="$STATE_DIRECTORY/others-rev-v2"
     if [ -n "$others_rev" ] && [ "$others_rev" != "$(cat "$marker" 2>/dev/null || true)" ]; then
       echo "$others_rev" > "$marker"
+      # raw.githubusercontent.com caches files for up to 300 s
+      # (Cache-Control: max-age=300). A gravity update right after the other
+      # host's push fetched the old copy (seen 2026-12-18), so wait until the
+      # commit is 330 s old.
+      wait=$(( others_time + 330 - $(date +%s) ))
+      if [ "$wait" -gt 0 ]; then
+        echo "Waiting ''${wait}s for GitHub's raw cache to expire"
+        sleep "$wait"
+      fi
       echo "Other hosts' exports changed; updating gravity"
       runuser -u pihole -- ${pkgs.pihole}/bin/pihole -g
     fi
