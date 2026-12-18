@@ -6,6 +6,10 @@
   # so a host that also imports them (or common.nix, for tailscale) would
   # declare their options twice. pihole-pi.nix imports them for the Pi.
 
+  # Exports web UI / phone app domain edits to fkadriver/pihole-lists and syncs
+  # them between the Pi-holes.
+  imports = [ inputs.self.nixosModules.pihole-lists-sync ];
+
   config = {
     environment.systemPackages = [
       pkgs.bind       # dig, nslookup
