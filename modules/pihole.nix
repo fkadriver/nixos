@@ -104,6 +104,12 @@
         # config writes), which silently blocks pwhash from being set.
         misc.readOnly = false;
 
+        # FTL's built-in NTP client polled pool.ntp.org hourly and raised an NTP
+        # warning in the web UI every time a Starlink blip timed out a reply.
+        # systemd-timesyncd already keeps the clock synced, so the second client
+        # adds nothing. The NTP *server* (ntp.ipv4/ipv6) stays on.
+        ntp.sync.active = false;
+
         dns = {
           # Cloudflare malware-blocking DNS (primary/secondary) + Google fallback.
           # Note: DoH (https://security.cloudflare-dns.com/dns-query) is NOT used
@@ -152,6 +158,16 @@
           "trust-anchor=20.168.192.in-addr.arpa"
           "trust-anchor=21.168.192.in-addr.arpa"
           "trust-anchor=30.168.192.in-addr.arpa"
+          # Same idea for the revServers' forward domains: .internal is
+          # ICANN-reserved and never delegated, so dnsmasq's DS lookup for it
+          # got a "negative DS reply without NS record" warning in the web UI.
+          "trust-anchor=internal"
+
+          # dnsmasq's default limit is 150 in-flight upstream queries. When a
+          # Starlink drop stalls the upstreams for a couple of seconds, queries
+          # pile up past it ("Maximum number of concurrent DNS queries reached",
+          # ~10/day on pihole01 in Dec 2026). Both hosts have RAM to spare.
+          "dns-forward-max=500"
 
           # Cync LAN (Home Assistant, homeassist repo): Cync/GE Wi-Fi lights phone
           # home to these hosts; answering with the HA Green makes them connect to
