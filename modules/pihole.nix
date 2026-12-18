@@ -278,6 +278,16 @@
     #
     # Patch: override ExecStart with a corrected script that extracts type from
     # the list definition and passes it as ?type=<type> in the URL instead.
+    # The upstream unit is a plain oneshot, inactive once it exits, and
+    # switch-to-configuration only restarts *active* units. So a rebuild that
+    # changed only this script (adding or removing lists) never re-ran it until
+    # FTL next restarted. Seen 2026-12-18 twice: the Referral Native removal and
+    # the pihole-lists-sync subscriptions both needed a manual restart.
+    # RemainAfterExit keeps it active so a changed script restarts on switch;
+    # PartOf keeps the old behaviour of re-running it whenever FTL restarts.
+    systemd.services.pihole-ftl-setup.partOf = [ "pihole-ftl.service" ];
+    systemd.services.pihole-ftl-setup.serviceConfig.RemainAfterExit = true;
+
     systemd.services.pihole-ftl-setup.serviceConfig.ExecStart = let
       pihole = pkgs.pihole;
       curl   = pkgs.curl;
