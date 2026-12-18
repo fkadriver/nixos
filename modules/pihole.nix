@@ -52,9 +52,11 @@
       # Samsung TVs phoning home to samsungacr.com (Automatic Content
       # Recognition) and samsungpositioning.com (location) in addition to ad
       # traffic, and Roku hitting osm-ads.delivery.roku.com /
-      # pubads.g.doubleclick.net. whitelist-referral-native.txt (below) is
-      # Hagezi's companion allowlist specifically meant to pair with these
-      # native.* lists so core device/app functionality doesn't break.
+      # pubads.g.doubleclick.net. Hagezi's companion allowlist
+      # whitelist-referral-native.txt was dropped 2026-12-18: it un-blocked
+      # ad.doubleclick.net and other sponsored-link redirectors, and Scott
+      # prefers those clicks fail. Its URL is in removedLists in
+      # pihole-ftl-setup below, since that script only ever adds lists.
       # Deliberately NOT added: native.amazon.txt — the Blink camera and
       # TP-Link/Tapo doorbells on this network only talk to their core cloud
       # API domains (immedia-semi.com, *.i.tplinknbu.com); no ad/tracking
@@ -84,12 +86,6 @@
           type = "block";
           enabled = true;
           description = "Hagezi Apple native tracking/ads blocklist";
-        }
-        {
-          url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/adblock/whitelist-referral-native.txt";
-          type = "allow";
-          enabled = true;
-          description = "Hagezi Referral Native allowlist";
         }
       ];
 
@@ -268,6 +264,12 @@
       curl   = pkgs.curl;
       jq     = pkgs.jq;
       lists  = config.services.pihole-ftl.lists;
+      # Lists once managed above and since dropped. addList never deletes
+      # anything (lists added from the phone app must survive), so retired
+      # ones are deleted explicitly. Safe to leave here: a missing list is a 404.
+      removedLists = [
+        { type = "allow"; url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/adblock/whitelist-referral-native.txt"; }
+      ];
     in lib.mkForce (pkgs.writeShellScript "pihole-ftl-setup-start" ''
       set -eo pipefail
 
@@ -342,6 +344,23 @@
       ${lib.concatMapStrings (l: ''
         addList ${lib.escapeShellArg l.type} ${lib.escapeShellArg l.url} ${lib.escapeShellArg (l.description or "")}
       '') lists}
+
+      # DELETE /api/lists/{address}?type=... — 204 removed, 404 already gone.
+      removeList() {
+        local type="$1" address="$2" enc code
+        enc=$(${jq}/bin/jq -rn --arg a "$address" '$a|@uri')
+        code=$(${curl}/bin/curl -skS -o /dev/null -w "%{http_code}" -X DELETE \
+          "''${API_URL}lists/$enc?type=$type" -H "sid: ''${SID}")
+        case "$code" in
+          204) echo "Removed $type list: $address" ;;
+          404) ;;
+          *) echo "Error removing $type list $address: HTTP $code"; any_failed=1 ;;
+        esac
+      }
+
+      ${lib.concatMapStrings (l: ''
+        removeList ${lib.escapeShellArg l.type} ${lib.escapeShellArg l.url}
+      '') removedLists}
 
       ${pihole}/bin/pihole -g
       exit $any_failed
