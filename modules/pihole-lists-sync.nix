@@ -18,8 +18,11 @@
 # Regex entries are exported for the record only; Pi-hole lists can't hold
 # regexes.
 #
-# Deploy key: sops pihole/lists_deploy_key, a read-write deploy key on the
-# pihole-lists repo only (GitHub deploy key "pihole01+vm02 lists sync").
+# Pushes use Scott's own GitHub key (~scott/.ssh/id_ed25519_github, from
+# Bitwarden; user-scott.nix points github.com at it). Scott wants his key to
+# be the only thing that can write to the repo, so there is deliberately no
+# deploy key (one was added and deleted on 2026-12-18). The job runs as root
+# to read gravity.db, does the git work as scott and `pihole -g` as pihole.
 # Imported by pihole.nix, so every Pi-hole host gets it.
 
 let
@@ -30,43 +33,35 @@ let
   hosts = [ "pihole01" "vm02" ];
   self = config.networking.hostName;
   others = lib.filter (h: h != self) hosts;
+  user = "scott";
+  home = config.users.users.${user}.home;
 
   # domainlist.type: 0 exact allow, 1 exact deny, 2 regex allow, 3 regex deny
   files = { allow = 0; block = 1; allow-regex = 2; block-regex = 3; };
 
-  script = pkgs.writeShellScript "pihole-lists-sync" ''
-    set -euo pipefail
-    export PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.coreutils pkgs.pihole-ftl ]}
-    export HOME="$STATE_DIRECTORY"
-    export GIT_SSH_COMMAND="ssh -i ${config.sops.secrets."pihole/lists_deploy_key".path} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/ssh_known_hosts"
-    git() { command git -c user.name="${self} pihole-lists-sync" -c user.email="pihole-lists-sync@${self}" "$@"; }
+  path = lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.coreutils ];
 
-    repo="$STATE_DIRECTORY/repo"
+  # Runs as scott: $1 = checkout, $2 = directory holding the fresh export.
+  push = pkgs.writeShellScript "pihole-lists-push" ''
+    set -euo pipefail
+    export PATH=${path} GIT_TERMINAL_PROMPT=0
+    git() { command git -c user.name="Scott Jensen" -c user.email="fkadriver@gmail.com" "$@"; }
+    repo="$1" export="$2"
     [ -d "$repo/.git" ] || git clone -q ${repoUrl} "$repo"
     cd "$repo"
-
-    export_lists() {
-      mkdir -p ${self}
-      ${lib.concatStrings (lib.mapAttrsToList (name: type: ''
-        { echo "# Exported from ${self} by pihole-lists-sync. Do not edit: overwritten on the next change."
-          pihole-FTL sqlite3 -readonly /var/lib/pihole/gravity.db \
-            "SELECT domain FROM domainlist WHERE type = ${toString type} AND enabled = 1 ORDER BY domain;"
-        } > ${self}/${name}.txt
-      '') files)}
-    }
-
     # Reset to origin each attempt, so a push race with another host just
     # re-applies this host's export on top of theirs (they never touch the
     # same directory).
     for attempt in 1 2 3; do
       git fetch -q origin main
       git reset -q --hard origin/main
-      export_lists
+      mkdir -p ${self}
+      cp "$export"/*.txt ${self}/
       git add ${self}
       if git diff --cached --quiet; then
         break
       fi
-      git commit -q -m "${self}: domain list change"
+      git commit -q -m "${self}: domain list change (pihole-lists-sync)"
       if git push -q origin HEAD:main; then
         echo "Pushed ${self} export"
         break
@@ -74,23 +69,48 @@ let
       [ "$attempt" = 3 ] && { echo "Push failed 3 times" >&2; exit 1; }
       sleep 5
     done
+    git log -1 --format=%H origin/main -- ${lib.concatStringsSep " " others}
+  '';
+
+  # Runs as root.
+  script = pkgs.writeShellScript "pihole-lists-sync" ''
+    set -euo pipefail
+    export PATH=${path}:${lib.makeBinPath [ pkgs.util-linux pkgs.pihole-ftl ]}
+
+    export=$(mktemp -d)
+    trap 'rm -rf "$export"' EXIT
+    chmod 755 "$export"
+    ${lib.concatStrings (lib.mapAttrsToList (name: type: ''
+      { echo "# Exported from ${self} by pihole-lists-sync. Do not edit: overwritten on the next change."
+        pihole-FTL sqlite3 -readonly /var/lib/pihole/gravity.db \
+          "SELECT domain FROM domainlist WHERE type = ${toString type} AND enabled = 1 ORDER BY domain;"
+      } > "$export/${name}.txt"
+    '') files)}
+    chmod 644 "$export"/*.txt
+
+    others_rev=$(runuser -u ${user} -- env HOME=${home} \
+      ${push} ${home}/.local/state/pihole-lists-sync "$export" | tail -1)
 
     # Reload gravity if another host's export changed since the last run.
     # The marker is written first: pihole -g rewrites gravity.db, which
     # re-triggers this unit, and that run must find nothing to do.
-    others_rev=$(git log -1 --format=%H origin/main -- ${lib.concatStringsSep " " others})
-    if [ "$others_rev" != "$(cat "$STATE_DIRECTORY/others-rev" 2>/dev/null || true)" ]; then
-      echo "$others_rev" > "$STATE_DIRECTORY/others-rev"
+    marker="$STATE_DIRECTORY/others-rev"
+    if [ -n "$others_rev" ] && [ "$others_rev" != "$(cat "$marker" 2>/dev/null || true)" ]; then
+      echo "$others_rev" > "$marker"
       echo "Other hosts' exports changed; updating gravity"
-      ${pkgs.pihole}/bin/pihole -g
+      runuser -u pihole -- ${pkgs.pihole}/bin/pihole -g
     fi
   '';
 in
 {
   config = {
-    sops.secrets."pihole/lists_deploy_key" = {
-      owner = "pihole";
-      mode = "0400";
+    # Only the GitHub key (bitwarden-scott.nix would also bring the legacy
+    # and OPNsense keys). Same values as there, so the two definitions merge
+    # on hosts that import both (vm02).
+    services.bitwarden.sshKeys.github = {
+      inherit user;
+      keyName = "id_ed25519_github";
+      itemId = "4eb21873-7ca7-4114-9b0e-b3c90164bc7e";  # BW_Name: github ssh
     };
 
     services.pihole-ftl.lists = lib.concatMap (h: [
@@ -114,8 +134,6 @@ in
       wants = [ "network-online.target" ];
       serviceConfig = {
         Type = "oneshot";
-        User = "pihole";
-        Group = "pihole";
         StateDirectory = "pihole-lists-sync";
         ExecStartPre = "${pkgs.coreutils}/bin/sleep 30";
         ExecStart = script;
