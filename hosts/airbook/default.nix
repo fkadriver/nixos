@@ -14,6 +14,8 @@ inputs.nixpkgs.lib.nixosSystem {
   modules = [
     ./base.nix
     inputs.self.nixosModules.laptop-kde
+    # Pins pihole01's SSH host key (and the deploy-piholes alias), as on latitude.
+    inputs.self.nixosModules.deploy-pihole
   ];
   system = "x86_64-linux";
   specialArgs = { inherit inputs; };

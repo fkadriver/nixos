@@ -2,6 +2,7 @@
 { config, lib, pkgs, ... }:
 # Pihole deploys are only ever run from latitude (as caller) or vm01 (as
 # cross-build host, see distributed-builds.nix) — see scripts/deploy-piholes.sh.
+# airbook imports this too, only for the pinned pihole01 host key (plain ssh).
 let
   # Pinned pihole SSH host keys (ed25519) for the deploy script's plain
   # `ssh scott@pihole0X` / `--target-host` calls. The piholes are deliberately

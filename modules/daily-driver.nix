@@ -285,6 +285,15 @@ in
       publicKey = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDCgX/aMjYwLb8TWyghdGVJ8Q8FXzafcHWhoGuPBGARjuYOhOcROSVpQg5/8YUsC/iaMKUP19obLQTBr6Jkq1WLy6bRB03xi6fhZ2FeRuSkdnOr2+DvWJVQWxPofBNSm50wDx5ZxpTWJuinNbhGJhc8oIJlMGWL0rusKUFtyLEHXpGVEtGRnoG4KvnMqG9FJVXu/lU8fr+cR1Yad/jp2cujpjLF3DRe7R98UueU5jvyvqTGThBPXia/Slpak9qVNzdZ+D2DLo/AGwnSi+PlvNkdIKaaLlCvue2Ifuq9IvDWF2TuQZiMca5melV8QzLaDnNUBuDub4XdKxXajh641WCH";
     };
 
+    # OPNsense, ssh as scott with opnsense_admin_ed25519 (bitwarden-scott.nix).
+    # Its ED25519 host key matched ssh-keyscan and latitude's known_hosts on
+    # 2026-12-20. The tailnet doesn't advertise it (regular sshd, not Tailscale
+    # SSH). After reinstalling the firewall, update the key here.
+    programs.ssh.knownHosts.opnsense = {
+      hostNames = [ "opnsense" "opnsense.warthog-royal.ts.net" ];
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBm/Nt7WO95gOfQ/C3fYhXbVrd7OsnhfzcgigUKFyYzq";
+    };
+
     # Syncthing Tray, preconfigured with this host's and nas01's Syncthing.
     sops.secrets."syncthing_nas01_apikey" = {
       owner = "scott";
