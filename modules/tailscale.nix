@@ -18,7 +18,12 @@
         enable = true;
         settings.Resolve = {
           DNSOverTLS = "opportunistic";
-          DNSSEC = "allow-downgrade";
+          # DNSSEC validation OFF while the T-Mobile gateway intercepts port 53
+          # (2026-12-20): validation needs DNSKEY/DS records that can't get through,
+          # so resolved fails every lookup with "failed-auxiliary" once its cache
+          # expires (vm01, latitude). Back to "allow-downgrade" when the Pi-holes use
+          # a local DoT forwarder, which the gateway doesn't touch.
+          DNSSEC = "false";
         };
       };
       tailscale = {
