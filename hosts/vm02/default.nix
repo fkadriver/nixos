@@ -81,6 +81,12 @@ let
       # ── Backup Pi-hole (modules/pihole.nix) ───────────────────────────────
       # Answers on every address, but blocked/host replies use .11, the
       # address clients know it by.
+      # DNSSEC validation back ON here only (2026-12-20 test). modules/pihole.nix turned it
+      # off on both Pi-holes while the T-Mobile gateway intercepted port-53 DNS; since the
+      # DoT forwarder carries DNSSEC data again, vm02 is the canary and pihole01 stays off.
+      # Revert by deleting this line (the module default is false).
+      services.pihole-ftl.settings.dns.dnssec = true;
+
       services.pihole-ftl.settings.dns.reply = {
         host     = { force4 = true; IPv4 = "192.168.10.11"; };
         blocking = { force4 = true; IPv4 = "192.168.10.11"; };

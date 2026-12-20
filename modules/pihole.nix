@@ -204,7 +204,7 @@
           # malware/adult filtering is also lost while the gateway intercepts. Real fix:
           # the local DoT forwarder (above) now fixes the filtering; DNSSEC stays off until
           # it has been checked end to end.
-          dnssec = false;
+          dnssec = lib.mkDefault false;
           # Serve all interfaces so LAN clients can use Pi-hole for DNS
           listeningMode = "ALL";
           # Reply with Pi-hole's IP address for blocked queries (vs null/NXDOMAIN)
