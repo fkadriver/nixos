@@ -155,7 +155,15 @@
           # here — dnsmasq's DoH bootstrap syntax is incompatible with the pihole
           # upstream format and causes dnsmasq to fail on startup.
           upstreams = [ "1.1.1.3" "1.0.0.3" ];
-          dnssec = true;
+          # DNSSEC validation OFF (2026-12-20). The T-Mobile gateway sits inline in front
+          # of OPNsense and transparently intercepts all port-53 traffic, UDP and TCP, to
+          # any address: it answers UDP itself and closes TCP/53 right after the query.
+          # The root DNSKEY answer is too big for UDP, so FTL's TCP retry dies, no keys
+          # arrive, and every lookup SERVFAILs once the cached keys expire (vm02 first).
+          # Side effect: the Cloudflare Family upstream is not actually being asked, so its
+          # malware/adult filtering is also lost while the gateway intercepts. Real fix:
+          # a local DoT forwarder (853 is not intercepted) so both come back.
+          dnssec = false;
           # Serve all interfaces so LAN clients can use Pi-hole for DNS
           listeningMode = "ALL";
           # Reply with Pi-hole's IP address for blocked queries (vs null/NXDOMAIN)
