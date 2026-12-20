@@ -42,6 +42,44 @@
       192.168.21.21 cm.gelighting.com cm-sec.gelighting.com cm-ge.xlink.cn
     '';
 
+    # Local DNS-over-TLS forwarder (2026-12-20). The inline T-Mobile gateway intercepts
+    # all plain DNS on port 53 (UDP and TCP, to any address): it answers itself, breaks
+    # DNSSEC's TCP fallback and silently bypasses the Cloudflare Family upstream.
+    # Port 853 is not touched, so FTL asks this loopback-only Unbound (127.0.0.1:5335),
+    # which talks TLS to Cloudflare Family. Unbound doesn't validate DNSSEC itself
+    # (iterator only, no root trust anchor): Cloudflare validates upstream, the TLS
+    # connection is authenticated, and it avoids depending on the root KSK rollover.
+    # OPNsense rule 860 lets the Pi-holes (Pi_hole_Sources) out on 853; everyone else
+    # stays blocked.
+    services.unbound = {
+      enable = true;
+      resolveLocalQueries = false;
+      enableRootTrustAnchor = false;
+      settings = {
+        server = {
+          interface = [ "127.0.0.1" ];
+          port = 5335;
+          access-control = [ "127.0.0.0/8 allow" ];
+          do-ip6 = false;
+          hide-identity = true;
+          hide-version = true;
+          prefetch = true;
+          module-config = "\"iterator\"";
+          tls-cert-bundle = "/etc/ssl/certs/ca-certificates.crt";
+        };
+        forward-zone = [
+          {
+            name = ".";
+            forward-tls-upstream = true;
+            forward-addr = [
+              "1.1.1.3@853#family.cloudflare-dns.com"
+              "1.0.0.3@853#family.cloudflare-dns.com"
+            ];
+          }
+        ];
+      };
+    };
+
     # Pi-hole FTL daemon
     services.pihole-ftl = {
       enable = true;
@@ -154,7 +192,9 @@
           # Note: DoH (https://security.cloudflare-dns.com/dns-query) is NOT used
           # here — dnsmasq's DoH bootstrap syntax is incompatible with the pihole
           # upstream format and causes dnsmasq to fail on startup.
-          upstreams = [ "1.1.1.3" "1.0.0.3" ];
+          # Cloudflare Family over DoT via the local Unbound above (127.0.0.1:5335); plain
+          # 1.1.1.3/1.0.0.3 on port 53 would be intercepted by the T-Mobile gateway.
+          upstreams = [ "127.0.0.1#5335" ];
           # DNSSEC validation OFF (2026-12-20). The T-Mobile gateway sits inline in front
           # of OPNsense and transparently intercepts all port-53 traffic, UDP and TCP, to
           # any address: it answers UDP itself and closes TCP/53 right after the query.
@@ -162,7 +202,8 @@
           # arrive, and every lookup SERVFAILs once the cached keys expire (vm02 first).
           # Side effect: the Cloudflare Family upstream is not actually being asked, so its
           # malware/adult filtering is also lost while the gateway intercepts. Real fix:
-          # a local DoT forwarder (853 is not intercepted) so both come back.
+          # the local DoT forwarder (above) now fixes the filtering; DNSSEC stays off until
+          # it has been checked end to end.
           dnssec = false;
           # Serve all interfaces so LAN clients can use Pi-hole for DNS
           listeningMode = "ALL";
