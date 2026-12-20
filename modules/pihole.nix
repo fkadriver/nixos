@@ -20,8 +20,8 @@
     # resolved is enabled by tailscale.nix, so we force it off here.
     services.resolved = lib.mkForce { enable = false; };
 
-    # Use Pi-hole for local DNS with Cloudflare malware-blocking as out-of-band fallback during boot
-    networking.nameservers = lib.mkDefault [ "127.0.0.1" "1.1.1.2" ];
+    # Use Pi-hole for local DNS with Cloudflare Family (malware + adult content blocking) as out-of-band fallback during boot
+    networking.nameservers = lib.mkDefault [ "127.0.0.1" "1.1.1.3" ];
 
     # Local DNS entries — shared across all Pi-hole instances.
     # Only names OPNsense can't hold live here (Scott, 2026-12-06): overrides of
@@ -68,10 +68,32 @@
       # this network to justify it.
       lists = [
         {
-          url = "https://gitlab.com/hagezi/mirror/-/raw/main/dns-blocklists/adblock/multi.txt";
+          # Multi PRO (pro.txt), stepped up from Multi Normal (multi.txt) 2026-12-20.
+          # Trial: if something breaks, allowlist the domain or revert to multi.txt.
+          url = "https://gitlab.com/hagezi/mirror/-/raw/main/dns-blocklists/adblock/pro.txt";
           type = "block";
           enabled = true;
-          description = "Hagezi Multi blocklist";
+          description = "Hagezi Multi PRO blocklist";
+        }
+        {
+          url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/adblock/tif.medium.txt";
+          type = "block";
+          enabled = true;
+          description = "Hagezi Threat Intelligence Feeds (medium): malware/phishing/C2";
+        }
+        {
+          # Stops the TVs/Rokus/iPhones from using DoH/VPN/proxies to bypass Pi-hole.
+          url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/adblock/doh-vpn-proxy-bypass.txt";
+          type = "block";
+          enabled = true;
+          description = "Hagezi DoH/VPN/Proxy bypass blocklist";
+        }
+        {
+          # Dynamic-DNS domains, a common IoT malware C2 channel; nothing here uses one.
+          url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/adblock/dyndns.txt";
+          type = "block";
+          enabled = true;
+          description = "Hagezi DynDNS blocklist";
         }
         {
           url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/adblock/native.samsung.txt";
@@ -126,11 +148,13 @@
         ntp.sync.active = false;
 
         dns = {
-          # Cloudflare malware-blocking DNS (primary/secondary) + Google fallback.
+          # Cloudflare Family DNS (malware + adult content blocking), primary/secondary.
+          # Switched from 1.1.1.2/1.0.0.2 + Google 8.8.8.8 on 2026-12-20: no unfiltered
+          # fallback, so every upstream answer is filtered.
           # Note: DoH (https://security.cloudflare-dns.com/dns-query) is NOT used
           # here — dnsmasq's DoH bootstrap syntax is incompatible with the pihole
           # upstream format and causes dnsmasq to fail on startup.
-          upstreams = [ "1.1.1.2" "1.0.0.2" "8.8.8.8" ];
+          upstreams = [ "1.1.1.3" "1.0.0.3" ];
           dnssec = true;
           # Serve all interfaces so LAN clients can use Pi-hole for DNS
           listeningMode = "ALL";
