@@ -366,6 +366,7 @@ PYEOF
 
     environment.systemPackages = with pkgs; [
       anki
+      google-chrome  # unfree, allowed in common.nix
       geany
       gimp
       kdePackages.kclock  # countdown timers, stopwatch, alarms (works under XFCE too)
