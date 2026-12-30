@@ -11,7 +11,7 @@
 # nixos-rebuild.
 #
 # PREREQUISITE (do this first, outside this script): install plain
-# Ubuntu Server 24.04 LTS (the "minimal"/"ubuntu-server-minimal" option in
+# Ubuntu Server 26.04 LTS (the "minimal"/"ubuntu-server-minimal" option in
 # the installer) - partitioning (LVM, EFI boot), hostname (sands-bak01), and
 # the `scott` user (with sudo) are all handled by the installer itself, not
 # by this script. Boot it, SSH in, then run this script:
@@ -69,9 +69,9 @@ visudo -c -f /etc/sudoers.d/scott-nopasswd
 
 echo "=== [3/19] Tailscale ==="
 if ! command -v tailscale >/dev/null 2>&1; then
-  curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg \
+  curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/resolute.noarmor.gpg \
     -o /usr/share/keyrings/tailscale-archive-keyring.gpg
-  curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list \
+  curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/resolute.tailscale-keyring.list \
     -o /etc/apt/sources.list.d/tailscale.list
   apt-get update
   apt-get install -y tailscale
@@ -118,7 +118,7 @@ if ! command -v xpra >/dev/null 2>&1; then
   cat > /etc/apt/sources.list.d/xpra.sources <<'EOF'
 Types: deb
 URIs: https://xpra.org
-Suites: noble
+Suites: resolute
 Components: main
 Signed-By: /usr/share/keyrings/xpra.asc
 EOF
@@ -181,8 +181,8 @@ User=scott
 WorkingDirectory=/opt/IDrive360
 ExecStart=/opt/IDrive360/Idrivelib/dependencies/python/idrive360 start
 PIDFile=/opt/IDrive360/idriveIt/user_profile/scott/idrive360.pid
-Restart=on-failure
-RestartSec=5
+Restart=always
+RestartSec=30
 TimeoutStartSec=15
 
 [Install]
@@ -200,7 +200,7 @@ autologin-session=LXDE
 EOF
 
 echo "=== [7/19] Chromium sandbox fix (AppArmor unprivileged userns) ==="
-# Ubuntu 24.04 hardening (kernel.apparmor_restrict_unprivileged_userns=1)
+# Ubuntu 24.04+ hardening (kernel.apparmor_restrict_unprivileged_userns=1, still the default on 26.04)
 # blocks Electron/Chromium's sandbox from acquiring CAP_SYS_ADMIN, which
 # breaks the IDrive360 client GUI. Confirmed this session.
 cat > /etc/sysctl.d/99-idrive360-sandbox.conf <<'EOF'
@@ -1530,7 +1530,7 @@ chown scott:scott "$SCOTT_HOME/.ssh/authorized_keys"
 chmod 0600 "$SCOTT_HOME/.ssh/authorized_keys"
 install -d -m 0755 /run/sshd   # sshd -t needs it; the service makes it at start
 sshd -t
-# Plain ssh.service instead of Ubuntu 24.04's socket activation: one fewer
+# Plain ssh.service instead of Ubuntu 24.04+'s socket activation: one fewer
 # layer to go wrong on the day this is needed.
 systemctl disable --now ssh.socket 2>/dev/null || true
 systemctl enable ssh.service
