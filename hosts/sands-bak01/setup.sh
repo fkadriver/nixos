@@ -54,7 +54,7 @@ apt-get install -y \
   borgbackup jq \
   smartmontools \
   net-tools \
-  tmux wget less vim \
+  tmux wget less vim git \
   btop strace iperf3
 
 echo "=== [2/19] Passwordless sudo for scott ==="
