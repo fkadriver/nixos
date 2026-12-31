@@ -54,7 +54,7 @@ apt-get install -y \
   borgbackup jq \
   smartmontools \
   net-tools \
-  tmux wget less vim git \
+  tmux wget less vim git rsync \
   btop strace iperf3
 
 echo "=== [2/19] Passwordless sudo for scott ==="
@@ -241,9 +241,9 @@ timedatectl set-timezone America/Chicago
 
 echo "=== [10/19] NFS mounts to nas01 ==="
 # /pool and /mnt: read-only, this host only ever reads source data for
-# backup. ~/git/idrive360: also read-only (nas01 exports it ro,root_squash
-# since 2026-11-17) - a live checkout edited on nas01, only read here (see
-# idrive360-agent-status.sh below).
+# backup. ~/git/idrive360 used to be a third NFS mount of nas01's checkout;
+# since 2026-12-31 it's a local git clone instead (read-only GitHub deploy
+# key, see the manual steps at the end), so a stale line for it is removed.
 #
 # x-systemd.automount (+ idle-timeout=0 so it stays mounted once triggered,
 # not lazily unmounted): defense-in-depth, not the primary fix. The actual
@@ -258,22 +258,18 @@ echo "=== [10/19] NFS mounts to nas01 ==="
 # 2026-11-29 while nas01 was off for the UPS install and likely kept the
 # restarted tailscaled from coming up (see step 15). Both are read-only, so
 # soft can't lose writes; IDrive360 just sees read errors for that run.
-# ~/git/idrive360 stays hard.
 #
 # /pool and /mnt additionally get timeo=30,retrans=1 (NFS-level, ~3-6s
 # worst case per RPC instead of the 60s/2-retry default) and a shorter
 # x-systemd.mount-timeout=10s - confirmed live (2026-09-25) that shutdown
 # hung for several minutes waiting on these to unmount cleanly. Safe to
 # cut aggressively since both are read-only: nothing to flush, a timed-out
-# unmount just means the next boot re-mounts cleanly. ~/git/idrive360 keeps
-# the more conservative NFS/systemd defaults (timeo=600,retrans=2 implicit,
-# x-systemd.mount-timeout=30s) from when it was read-write.
-mkdir -p /pool /mnt "$SCOTT_HOME/git/idrive360"
-chown scott:scott "$SCOTT_HOME/git/idrive360"
+# unmount just means the next boot re-mounts cleanly.
+mkdir -p /pool /mnt
+sed -i "\#[[:space:]]$SCOTT_HOME/git/idrive360[[:space:]]#d" /etc/fstab
 for line in \
   "$NAS01_TS_IP:/pool    /pool    nfs    ro,soft,_netdev,nofail,noatime,nconnect=8,timeo=30,retrans=1,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=10s    0  0" \
-  "$NAS01_TS_IP:/mnt     /mnt     nfs    ro,soft,_netdev,nofail,noatime,nconnect=8,timeo=30,retrans=1,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=10s    0  0" \
-  "$NAS01_TS_IP:$SCOTT_HOME/git/idrive360    $SCOTT_HOME/git/idrive360    nfs    ro,_netdev,nofail,noatime,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=30s    0  0"
+  "$NAS01_TS_IP:/mnt     /mnt     nfs    ro,soft,_netdev,nofail,noatime,nconnect=8,timeo=30,retrans=1,x-systemd.automount,x-systemd.idle-timeout=0,x-systemd.mount-timeout=10s    0  0"
 do
   # Replace any existing line for this mountpoint (options change over time;
   # appending would leave the old line in place too).
@@ -324,22 +320,22 @@ else
   curl -fsSL https://raw.githubusercontent.com/fkadriver/nixos/main/scripts/git-sync.sh \
     -o /usr/local/bin/git-sync && chmod 0755 /usr/local/bin/git-sync
 fi
-# idrive360-agent-status.sh is tracked in the idrive360 repo, NFS-shared
-# above at ~/git/idrive360 - copy it in rather than re-embedding it here.
+# idrive360-agent-status.sh is tracked in the idrive360 repo, cloned
+# locally at ~/git/idrive360 - copy it in rather than re-embedding it here.
 if [ -f "$SCOTT_HOME/git/idrive360/idrive360-agent-status.sh" ]; then
   install -m 0755 "$SCOTT_HOME/git/idrive360/idrive360-agent-status.sh" \
     /usr/local/bin/idrive360-agent-status.sh
   su - scott -c 'grep -q "alias idrive-status=" ~/.bashrc' || \
     su - scott -c "echo \"alias idrive-status='/usr/local/bin/idrive360-agent-status.sh'\" >> ~/.bashrc"
 else
-  echo "  ~/git/idrive360 not mounted yet - rerun this step once it is:"
+  echo "  ~/git/idrive360 not cloned yet (manual step) - rerun this once it is:"
   echo "    sudo install -m 0755 ~/git/idrive360/idrive360-agent-status.sh /usr/local/bin/"
 fi
 # idrive360-clear-stall.sh (same repo): clears dead-PID locks once after every boot
 # (a pre-reboot lock blocked all jobs for ~24h on 2026-11-29), then hourly acts only
 # if no job log has been written for 3h; also fixes a stale cache/version and starts
 # the CDP watcher (transient unit idrive360-cdp-watcher) if 1.6.0 left it down. Copied to
-# /usr/local/bin (not run from the NFS checkout) so it still works if NFS hangs.
+# /usr/local/bin rather than run from the checkout, so a pull can't change it mid-run.
 # See the idrive360 repo's README.md, "Silent stall: no jobs at all" (2026-12-01).
 if [ -f "$SCOTT_HOME/git/idrive360/idrive360-clear-stall.sh" ]; then
   install -m 0755 "$SCOTT_HOME/git/idrive360/idrive360-clear-stall.sh" \
@@ -698,14 +694,13 @@ check_mount() {
 }
 POOL_MOUNT=$(check_mount /pool)
 MNT_MOUNT=$(check_mount /mnt)
-IDRIVE_REPO_MOUNT=$(check_mount /home/scott/git/idrive360)
 
 if systemctl is-active --quiet idrive360cron; then IDRIVE_SVC=up; else IDRIVE_SVC=down; fi
 if systemctl is-active --quiet borg-backup-idrive360.timer; then BORG_TIMER=up; else BORG_TIMER=down; fi
 
 FAILED_UNITS=$(systemctl --failed --no-legend 2>/dev/null | wc -l)
 
-echo "sands_bak01_health: tailscaled=${TS_SVC} nas01_tcp22=${NAS01_TCP} pool_mount=${POOL_MOUNT} mnt_mount=${MNT_MOUNT} idrive360_repo_mount=${IDRIVE_REPO_MOUNT} idrive360cron=${IDRIVE_SVC} borg_timer=${BORG_TIMER} failed_units=${FAILED_UNITS}"
+echo "sands_bak01_health: tailscaled=${TS_SVC} nas01_tcp22=${NAS01_TCP} pool_mount=${POOL_MOUNT} mnt_mount=${MNT_MOUNT} idrive360cron=${IDRIVE_SVC} borg_timer=${BORG_TIMER} failed_units=${FAILED_UNITS}"
 HEALTHEOF
 
 install -m 0755 /dev/stdin /usr/local/bin/wazuh-health-command.py <<'PYEOF2'
@@ -1130,7 +1125,6 @@ fi
 declare -A MOUNT_PATHS=(
   [pool.mount]=/pool
   [mnt.mount]=/mnt
-  ["home-scott-git-idrive360.mount"]=/home/scott/git/idrive360
 )
 # nas01 answers but a mount doesn't (e.g. a mount left stale across a nas01
 # reboot): lazily unmount just the NFS layer and let the automount remount it
@@ -1592,3 +1586,16 @@ echo "     echo -n '<token>' | sudo tee /opt/shutdown-listener/token"
 echo "     sudo chmod 600 /opt/shutdown-listener/token"
 echo "     sudo systemctl start shutdown-listener.service"
 echo "   Until that's done, the service is enabled but not running."
+echo ""
+echo "7. Local clone of the idrive360 repo (private; read-only deploy key, so"
+echo "   this host can pull but never push - GitHub needs the key added):"
+echo "     ssh-keygen -t ed25519 -N '' -C 'sands-bak01 idrive360 deploy (read-only)' -f ~/.ssh/id_ed25519_github_idrive360"
+echo "     printf 'Host github.com\\n  IdentityFile ~/.ssh/id_ed25519_github_idrive360\\n  IdentitiesOnly yes\\n' >> ~/.ssh/config"
+echo "     gh repo deploy-key add ~/.ssh/id_ed25519_github_idrive360.pub -R fkadriver/idrive360 -t 'sands-bak01 (read-only)'"
+echo "       (from any machine with gh, or repo Settings > Deploy keys, write access OFF)"
+echo "     mkdir -p ~/git && git clone git@github.com:fkadriver/idrive360.git ~/git/idrive360"
+echo "   Then rerun the idrive360-agent-status / clear-stall install lines above."
+echo "   The gitignored idrive/ dir (installers, identity backups) isn't in"
+echo "   git, and not in the Borg job (that's /opt/IDrive360 only) - restore it"
+echo "   into ~/git/idrive360/idrive from nas01's ~/git/idrive360/idrive or the"
+echo "   IDrive360 backup itself (/home is in its backup set)."
