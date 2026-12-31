@@ -505,6 +505,9 @@ install -m 0755 /dev/stdin /usr/local/bin/wazuh-idrive360-status <<'STATUSEOF'
 # it and some files vanish mid-job ("No such file or directory", "Path not Found").
 # If files were backed up and *every* [FAILED] line is a vanished /pool/borg file, the
 # script reports Partial (rule 100414, level 5, dashboard only) instead of Failure.
+# Files under IDrive's own working dir (/opt/IDrive360/idriveIt/: CDPDBDUMP dumps,
+# CDP locks/logs, BackupsetFile.enc.bkp) count the same way: the CDP daemon deletes
+# them mid-job, e.g. the backlog it builds after a reboot (2026-12-31: 46 of 49).
 # Anything else stays Failure (rule 100411, level 12). See the homeassist repo,
 # docs/HOME_ASSISTANT.md, "IDrive360 vs Borg overlap" (2026-11-21).
 #
@@ -621,11 +624,12 @@ if [ -n "$LATEST_LOG" ] && [ -f "$LATEST_LOG" ]; then
     PARSED=$(grep -oP '[Ff]ailed to backup\s*:?\s*\K[0-9]+' "$LATEST_LOG" | head -1) || true
     if [ -n "$PARSED" ]; then FILES_FAILED="$PARSED"; fi
 
-    # Failure where every failed file is a /pool/borg file that vanished mid-job.
+    # Failure where every failed file is a /pool/borg or IDrive working-dir file that
+    # vanished mid-job.
     if [ "$STATUS" = "Failure" ] && [[ "$FILES_BACKED_UP" =~ ^[0-9]+$ ]] \
         && [ "$FILES_BACKED_UP" -gt 0 ]; then
         TOTAL_FAILED_LINES=$(grep -c '\[FAILED\]' "$LATEST_LOG" || true)
-        VANISHED=$(grep '\[FAILED\] \[/pool/borg/' "$LATEST_LOG" \
+        VANISHED=$(grep -E '\[FAILED\] \[(/pool/borg/|/opt/IDrive360/idriveIt/)' "$LATEST_LOG" \
             | grep -c -E 'No such file or directory|Path not Found' || true)
         if [ "$TOTAL_FAILED_LINES" -gt 0 ] && [ "$VANISHED" -eq "$TOTAL_FAILED_LINES" ]; then
             STATUS="Partial"
