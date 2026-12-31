@@ -245,6 +245,50 @@ in
     # (below), or restored from borg on a rebuilt host.
     programs.thunderbird.enable = true;
 
+    # Ghostty sends TERM=xterm-ghostty over SSH. NixOS hosts have that entry
+    # (enableAllTerminfo in common.nix), but non-NixOS devices don't, so
+    # tmux/vim/less there fail with "Error opening terminal: xterm-ghostty".
+    # ssh-terminfo copies the entry to each new host on first `ssh`;
+    # ssh-env falls back to TERM=xterm-256color if that can't be done.
+    # force: replaces the empty config.ghostty Ghostty created on first run.
+    home-manager.users.scott = { ... }: {
+      xdg.configFile."ghostty/config.ghostty" = {
+        force = true;
+        text = ''
+          shell-integration-features = ssh-terminfo,ssh-env
+        '';
+      };
+    };
+
+    # Ghostty's ssh integration only wraps the plain `ssh` command, not
+    # `tailscale ssh` (which every host alias in shell-aliases.nix uses). This
+    # wrapper does the same for `tailscale ssh <host>`: once per host it
+    # installs the xterm-ghostty entry in the remote ~/.terminfo (skipped if
+    # the host already has it), and caches the host in
+    # ~/.cache/ghostty-tailscale-terminfo. If that fails (no `tic` on the
+    # remote, say), the session uses TERM=xterm-256color instead.
+    programs.bash.interactiveShellInit = ''
+      tailscale() {
+        if [ "$1" = ssh ] && [ "$TERM" = xterm-ghostty ] && [ -n "$2" ] \
+           && [ "''${2#-}" = "$2" ]; then
+          local target=$2
+          local cache=''${XDG_CACHE_HOME:-$HOME/.cache}/ghostty-tailscale-terminfo
+          if ! grep -qxF "$target" "$cache" 2>/dev/null; then
+            if infocmp -x xterm-ghostty 2>/dev/null \
+               | command tailscale ssh "$target" \
+                   'infocmp xterm-ghostty >/dev/null 2>&1 || tic -x - 2>/dev/null'; then
+              mkdir -p "''${cache%/*}" && echo "$target" >> "$cache"
+            else
+              echo "tailscale ssh: couldn't install xterm-ghostty terminfo on $target; using xterm-256color" >&2
+              TERM=xterm-256color command tailscale "$@"
+              return
+            fi
+          fi
+        fi
+        command tailscale "$@"
+      }
+    '';
+
     services.wazuh-agent = {
       enable = true;
       manager = "wazuh.warthog-royal.ts.net";
@@ -391,8 +435,9 @@ PYEOF
       # nixpkgs package.
 
       # GPU-accelerated terminal emulator. Its terminfo entry already ships
-      # system-wide via enableAllTerminfo in common.nix, so tmux and SSH'd-into
-      # hosts handle TERM=xterm-ghostty without extra work.
+      # system-wide via enableAllTerminfo in common.nix, so NixOS hosts handle
+      # TERM=xterm-ghostty; other devices get it via the ssh-terminfo setting
+      # and tailscale wrapper above.
       ghostty
 
       shotwell
