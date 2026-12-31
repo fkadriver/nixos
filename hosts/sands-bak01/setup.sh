@@ -507,10 +507,24 @@ install -m 0755 /dev/stdin /usr/local/bin/wazuh-idrive360-status <<'STATUSEOF'
 # Anything else stays Failure (rule 100411, level 12). See the homeassist repo,
 # docs/HOME_ASSISTANT.md, "IDrive360 vs Borg overlap" (2026-11-21).
 #
+# PER-HOST SETTINGS (2026-12-31): /etc/default/wazuh-idrive360-status is sourced if it
+# exists. sands-bak01 has none and keeps the defaults. A host can set:
+#   STALE_MINUTES / BUSY_STALE_MINUTES   activity limits (dad-zorinos runs one CDP job
+#                                        and one backup a day, so it uses 26h / 48h)
+#   EXPECTED_FAILURE_REGEX               ERE matched against [FAILED] lines; a matching
+#                                        failure counts as expected, like a vanished
+#                                        Borg file. dad-zorinos: jobs run as a normal
+#                                        user, so some /var files always fail with
+#                                        Permission denied.
+# A Failure where every [FAILED] line is either a vanished Borg/working-dir file or
+# expected is reported as Partial, with an extra expected=<n> field at the end. That
+# also holds with 0 files backed up when expected>0: a day with no changes is normal.
+# See dad-zorinos.md in the fkadriver/idrive360 repo.
+#
 # Output (one line, consumed by Wazuh agent localfile command):
 #   idrive360_backup: status=Success time=<epoch> files_backed_up=<n> size_backed_up=<size> size_backed_up_mb=<mb> files_failed=<n> log=<logfile>
 #   idrive360_backup: status=Failure time=<epoch> files_backed_up=<n> size_backed_up=<size> size_backed_up_mb=<mb> files_failed=<n> log=<logfile>
-#   idrive360_backup: status=Partial time=<epoch> files_backed_up=<n> size_backed_up=<size> size_backed_up_mb=<mb> files_failed=<n> log=<logfile> vanished=<n>
+#   idrive360_backup: status=Partial time=<epoch> files_backed_up=<n> size_backed_up=<size> size_backed_up_mb=<mb> files_failed=<n> log=<logfile> vanished=<n> [expected=<n>]
 #   idrive360_backup: status=Canceled time=<epoch> files_backed_up=<n> size_backed_up=<size> size_backed_up_mb=<mb> files_failed=<n> log=<logfile>
 #   idrive360_backup: status=UNKNOWN error=status_file_not_found
 #   idrive360_backup: status=UNKNOWN error=status_field_missing
@@ -550,6 +564,9 @@ to_mb() {
 #   idrive360_activity: status=Active|Stale last_activity=<epoch> age_min=<n> log=<newest log>
 STALE_MINUTES=180
 BUSY_STALE_MINUTES=720
+EXPECTED_FAILURE_REGEX=""
+# shellcheck source=/dev/null
+[ -r /etc/default/wazuh-idrive360-status ] && . /etc/default/wazuh-idrive360-status
 emit_activity() {
     local newest epoch=0 name=none age status limit
     newest=$(find /opt/IDrive360/idriveIt/user_profile/scott/*/Backup/DefaultBackupSet/LOGS \
@@ -607,6 +624,7 @@ SIZE_BACKED_UP_MB="unknown"
 FILES_FAILED="unknown"
 LOG_NAME="none"
 VANISHED=0
+EXPECTED=0
 
 if [ -n "$LATEST_LOG" ] && [ -f "$LATEST_LOG" ]; then
     LOG_NAME=$(basename "$LATEST_LOG")
@@ -622,19 +640,31 @@ if [ -n "$LATEST_LOG" ] && [ -f "$LATEST_LOG" ]; then
 
     # Failure where every failed file is a /pool/borg or IDrive working-dir file that
     # vanished mid-job.
-    if [ "$STATUS" = "Failure" ] && [[ "$FILES_BACKED_UP" =~ ^[0-9]+$ ]] \
-        && [ "$FILES_BACKED_UP" -gt 0 ]; then
+    # Plus, per host, failures matching EXPECTED_FAILURE_REGEX (see PER-HOST SETTINGS).
+    if [ "$STATUS" = "Failure" ] && [[ "$FILES_BACKED_UP" =~ ^[0-9]+$ ]]; then
+        VANISH_PATH='\[FAILED\] \[(/pool/borg/|/opt/IDrive360/idriveIt/)'
+        VANISH_REASON='No such file or directory|Path not Found'
         TOTAL_FAILED_LINES=$(grep -c '\[FAILED\]' "$LATEST_LOG" || true)
-        VANISHED=$(grep -E '\[FAILED\] \[(/pool/borg/|/opt/IDrive360/idriveIt/)' "$LATEST_LOG" \
-            | grep -c -E 'No such file or directory|Path not Found' || true)
-        if [ "$TOTAL_FAILED_LINES" -gt 0 ] && [ "$VANISHED" -eq "$TOTAL_FAILED_LINES" ]; then
+        VANISHED=$(grep -E "$VANISH_PATH" "$LATEST_LOG" | grep -c -E "$VANISH_REASON" || true)
+        if [ -n "$EXPECTED_FAILURE_REGEX" ]; then
+            # Matching lines minus those already counted as vanished.
+            MATCHED=$(grep '\[FAILED\]' "$LATEST_LOG" | grep -c -E "$EXPECTED_FAILURE_REGEX" || true)
+            OVERLAP=$(grep '\[FAILED\]' "$LATEST_LOG" | grep -E "$EXPECTED_FAILURE_REGEX" \
+                | grep -E "$VANISH_PATH" | grep -c -E "$VANISH_REASON" || true)
+            EXPECTED=$((MATCHED - OVERLAP))
+        fi
+        if [ "$TOTAL_FAILED_LINES" -gt 0 ] \
+            && [ $((VANISHED + EXPECTED)) -eq "$TOTAL_FAILED_LINES" ] \
+            && { [ "$FILES_BACKED_UP" -gt 0 ] || [ "$EXPECTED" -gt 0 ]; }; then
             STATUS="Partial"
         fi
     fi
 fi
 
 if [ "$STATUS" = "Partial" ]; then
-    echo "idrive360_backup: status=Partial time=${TIME} files_backed_up=${FILES_BACKED_UP} size_backed_up=${SIZE_BACKED_UP} size_backed_up_mb=${SIZE_BACKED_UP_MB} files_failed=${FILES_FAILED} log=${LOG_NAME} vanished=${VANISHED}"
+    EXPECTED_FIELD=""
+    [ "$EXPECTED" -gt 0 ] && EXPECTED_FIELD=" expected=${EXPECTED}"
+    echo "idrive360_backup: status=Partial time=${TIME} files_backed_up=${FILES_BACKED_UP} size_backed_up=${SIZE_BACKED_UP} size_backed_up_mb=${SIZE_BACKED_UP_MB} files_failed=${FILES_FAILED} log=${LOG_NAME} vanished=${VANISHED}${EXPECTED_FIELD}"
 else
     echo "idrive360_backup: status=${STATUS} time=${TIME} files_backed_up=${FILES_BACKED_UP} size_backed_up=${SIZE_BACKED_UP} size_backed_up_mb=${SIZE_BACKED_UP_MB} files_failed=${FILES_FAILED} log=${LOG_NAME}"
 fi
