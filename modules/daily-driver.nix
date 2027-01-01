@@ -418,6 +418,7 @@ PYEOF
       syncthingtray-minimal
       wtfi2    # network path diagnostic TUI (binary: wtfi)
       python3Minimal
+      uv            # Python project/venv manager (mtga-mcp: `uv sync`)
       wl-clipboard  # wl-copy/wl-paste (gh auth login, etc.; KDE is Wayland)
       xclip         # X11 sessions (airbook-xfce, latitude-xfce)
       claude-code
